@@ -123,24 +123,31 @@
                                         x-text="t('noToolsYet')">No tools are listed for this project yet.</p>
                                 @endif
 
-                                @if ($project->link || $project->link_live)
-                                    <div class="mt-3.5 space-y-2">
-                                        @if ($project->link)
-                                            <a href="{{ $project->link }}" target="_blank" rel="noopener noreferrer"
-                                                class="inline-flex items-center justify-center gap-2 w-full px-3.5 py-1.5 rounded-full border border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:border-orange-500 hover:text-orange-500 text-slate-800 dark:text-slate-200 font-bold text-xs sm:text-sm active:scale-95 transition-all">
-                                                <i class="ri-github-fill text-base" aria-hidden="true"></i>
-                                                <span x-text="t('sourceCode')">Source Code</span>
-                                            </a>
-                                        @endif
-                                        @if ($project->link_live)
-                                            <a href="{{ $project->link_live }}" target="_blank" rel="noopener noreferrer"
-                                                class="inline-flex items-center justify-center gap-2 w-full px-3.5 py-1.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs sm:text-sm active:scale-95 transition-all">
-                                                <i class="ri-external-link-line text-base" aria-hidden="true"></i>
-                                                <span x-text="t('visitWebsite')">Visit Website</span>
-                                            </a>
-                                        @endif
+                                <div class="mt-3.5 space-y-2">
+                                    <div x-data="{ copied: false }">
+                                        <button type="button"
+                                            @click="navigator.clipboard.writeText(window.location.href); copied = true; setTimeout(() => copied = false, 2500)"
+                                            class="inline-flex items-center justify-center gap-2 w-full px-3.5 py-1.5 rounded-full border border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:border-orange-500 hover:text-orange-500 text-slate-800 dark:text-slate-200 font-bold text-xs sm:text-sm active:scale-95 transition-all cursor-pointer">
+                                            <i :class="copied ? 'ri-check-line text-green-500' : 'ri-links-line'" class="text-base" aria-hidden="true"></i>
+                                            <span x-text="copied ? t('linkCopied') : t('copyLink')">Salin Link</span>
+                                        </button>
                                     </div>
-                                @endif
+
+                                    @if ($project->link)
+                                        <a href="{{ $project->link }}" target="_blank" rel="noopener noreferrer"
+                                            class="inline-flex items-center justify-center gap-2 w-full px-3.5 py-1.5 rounded-full border border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:border-orange-500 hover:text-orange-500 text-slate-800 dark:text-slate-200 font-bold text-xs sm:text-sm active:scale-95 transition-all">
+                                            <i class="ri-github-fill text-base" aria-hidden="true"></i>
+                                            <span x-text="t('sourceCode')">Source Code</span>
+                                        </a>
+                                    @endif
+                                    @if ($project->link_live)
+                                        <a href="{{ $project->link_live }}" target="_blank" rel="noopener noreferrer"
+                                            class="inline-flex items-center justify-center gap-2 w-full px-3.5 py-1.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs sm:text-sm active:scale-95 transition-all">
+                                            <i class="ri-external-link-line text-base" aria-hidden="true"></i>
+                                            <span x-text="t('visitWebsite')">Visit Website</span>
+                                        </a>
+                                    @endif
+                                </div>
                             </div>
                         </div>
 

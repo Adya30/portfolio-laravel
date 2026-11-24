@@ -8,27 +8,18 @@
     @php
         $seo = $seo ?? [];
 
-        $seoTitle = $seo['title'] ?? 'Adya Handika Putra AP | Web Developer & UI Designer Portfolio';
-        $seoDescription = $seo['description']
+        $seoTitle = trim(preg_replace('/\s+/', ' ', strip_tags($seo['title'] ?? 'Adya Handika Putra AP | Web Developer & UI Designer Portfolio')));
+        $rawDescription = $seo['description']
             ?? 'Portfolio resmi Adya Handika Putra AP — Full Stack Web Developer & UI Designer. Menampilkan karya proyek web modern, sertifikasi, tech stack, dan course materi pemrograman.';
+        $seoDescription = \Illuminate\Support\Str::limit(trim(preg_replace('/\s+/', ' ', strip_tags($rawDescription))), 200, '...');
         $seoKeywords = $seo['keywords']
             ?? 'adya, adya handika, portfolio, portfolio adya, adya komputer, Adya Handika Putra AP, Adya AP, Web Developer, Full Stack Developer, UI UX Designer, Portfolio Laravel, Tailwind CSS, JavaScript, Programmer Jember, Pemrograman Web';
         $seoType = $seo['type'] ?? 'website';
         $seoUrl = $seo['url'] ?? url()->current();
 
-        $seoImage = null;
-        if (! empty($seo['image'])) {
-            $seoImage = img_url($seo['image']);
-        } elseif (! empty(profile()?->hero_image)) {
-            $seoImage = img_url(profile()->hero_image);
-        }
-        if ($seoImage) {
-            if (str_starts_with($seoImage, '//')) {
-                $seoImage = 'https:'.$seoImage;
-            } elseif (! str_starts_with($seoImage, 'http://') && ! str_starts_with($seoImage, 'https://')) {
-                $seoImage = url($seoImage);
-            }
-        }
+        $seoRawImage = ! empty($seo['image']) ? $seo['image'] : (profile()?->hero_image ?? null);
+        $seoImage = $seoRawImage ? og_image_url($seoRawImage) : null;
+        $seoImageType = $seoImage ? og_image_mime($seoImage) : 'image/jpeg';
 
         $seoJsonLd = $seo['jsonld'] ?? [];
     @endphp
@@ -46,6 +37,7 @@
     <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
     <link rel="apple-touch-icon" href="{{ asset('favicon.ico') }}">
 
+    <!-- Open Graph / Facebook / WhatsApp / LinkedIn -->
     <meta property="og:site_name" content="Adya Handika Putra AP | Portfolio">
     <meta property="og:title" content="{{ $seoTitle }}">
     <meta property="og:description" content="{{ $seoDescription }}">
@@ -56,15 +48,24 @@
     @if ($seoImage)
         <meta property="og:image" content="{{ $seoImage }}">
         <meta property="og:image:secure_url" content="{{ $seoImage }}">
+        <meta property="og:image:type" content="{{ $seoImageType }}">
+        <meta property="og:image:width" content="1200">
+        <meta property="og:image:height" content="630">
         <meta property="og:image:alt" content="{{ $seoTitle }}">
+        <meta itemprop="image" content="{{ $seoImage }}">
+        <link rel="image_src" href="{{ $seoImage }}">
+
+        <!-- Twitter Card -->
         <meta name="twitter:card" content="summary_large_image">
+        <meta name="twitter:title" content="{{ $seoTitle }}">
+        <meta name="twitter:description" content="{{ $seoDescription }}">
         <meta name="twitter:image" content="{{ $seoImage }}">
         <meta name="twitter:image:alt" content="{{ $seoTitle }}">
     @else
         <meta name="twitter:card" content="summary">
+        <meta name="twitter:title" content="{{ $seoTitle }}">
+        <meta name="twitter:description" content="{{ $seoDescription }}">
     @endif
-    <meta name="twitter:title" content="{{ $seoTitle }}">
-    <meta name="twitter:description" content="{{ $seoDescription }}">
 
     <link rel="alternate" hreflang="en" href="{{ $seoUrl }}">
     <link rel="alternate" hreflang="id" href="{{ $seoUrl }}">

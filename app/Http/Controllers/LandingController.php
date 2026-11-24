@@ -334,6 +334,8 @@ class LandingController extends Controller
         )->values();
 
         $projectImage = $this->resolveImageUrl($project->gambar);
+        $projectDesc = trim(preg_replace('/\s+/', ' ', strip_tags($project->full_desk ?? ($project->desk ?? ''))));
+        $seoDesc = \Illuminate\Support\Str::limit($projectDesc ?: $project->nama, 200, '...');
 
         return view('landing.project', [
             'project' => $project,
@@ -342,7 +344,7 @@ class LandingController extends Controller
             'activeNav' => 'proyek',
             'seo' => [
                 'title' => $project->nama.' | Project Portfolio',
-                'description' => $project->desk,
+                'description' => $seoDesc,
                 'image' => $projectImage,
                 'url' => route('project.show', $project),
                 'type' => 'article',
@@ -353,7 +355,7 @@ class LandingController extends Controller
                             '@type' => 'CreativeWork',
                             'name' => $project->nama,
                             'headline' => $project->nama,
-                            'description' => $project->full_desk ?? $project->desk,
+                            'description' => $seoDesc,
                             'image' => $projectImage,
                             'url' => route('project.show', $project),
                             'keywords' => $projectTools->map->nama->implode(', '),
@@ -364,6 +366,8 @@ class LandingController extends Controller
                             'url' => $projectImage,
                             'contentUrl' => $projectImage,
                             'caption' => 'Project: '.$project->nama,
+                            'width' => 1200,
+                            'height' => 630,
                         ],
                         [
                             '@type' => 'BreadcrumbList',
@@ -642,16 +646,7 @@ class LandingController extends Controller
             $path = $hero;
         }
 
-        $url = img_url($path);
-        if (str_starts_with($url, '//')) {
-            return 'https:'.$url;
-        }
-
-        if (! str_starts_with($url, 'http://') && ! str_starts_with($url, 'https://')) {
-            return url($url);
-        }
-
-        return $url;
+        return og_image_url($path);
     }
 
     /**

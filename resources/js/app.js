@@ -164,6 +164,8 @@ const i18n = {
         previousSubchapter: 'Previous Subchapter',
         nextSubchapter: 'Next Subchapter',
         startLearning: 'Start Learning',
+        copyLink: 'Copy Link',
+        linkCopied: 'Link Copied!',
     },
     id: {
         navHome: 'Beranda',
@@ -280,6 +282,8 @@ const i18n = {
         previousSubchapter: 'Subbab Sebelumnya',
         nextSubchapter: 'Subbab Berikutnya',
         startLearning: 'Mulai Belajar',
+        copyLink: 'Salin Link',
+        linkCopied: 'Link Berhasil Disalin!',
     },
 };
 

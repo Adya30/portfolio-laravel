@@ -95,6 +95,67 @@ if (! function_exists('img_url')) {
     }
 }
 
+if (! function_exists('og_image_url')) {
+    /**
+     * Resolve and optimize image URL specifically for OpenGraph and social media link previews (WhatsApp, Twitter, FB, Telegram, etc.)
+     * Converts Cloudinary WebP into high-quality JPEG (1200x630) which is universally required by WhatsApp and social crawlers.
+     */
+    function og_image_url(?string $path): string
+    {
+        if (! $path) {
+            return '';
+        }
+
+        $url = img_url($path);
+        if (str_starts_with($url, '//')) {
+            $url = 'https:'.$url;
+        } elseif (! str_starts_with($url, 'http://') && ! str_starts_with($url, 'https://')) {
+            $url = url($url);
+        }
+
+        // WhatsApp, Facebook, LinkedIn, Twitter crawlers do NOT support WebP for link previews.
+        // For Cloudinary URLs, transform to high-quality JPEG with standard 1200x630 dimensions.
+        if (str_contains($url, 'res.cloudinary.com') && str_contains($url, '/image/upload/')) {
+            if (! str_contains($url, 'f_jpg') && ! str_contains($url, 'f_jpeg')) {
+                $url = preg_replace(
+                    '#/image/upload/#',
+                    '/image/upload/f_jpg,q_auto,w_1200,h_630,c_fill/',
+                    $url
+                );
+                // Ensure extension is .jpg for maximum social media crawler compatibility
+                $url = preg_replace('/\.[a-zA-Z0-9]+$/', '.jpg', $url);
+            }
+        }
+
+        return $url;
+    }
+}
+
+if (! function_exists('og_image_mime')) {
+    function og_image_mime(?string $url): string
+    {
+        if (! $url) {
+            return 'image/jpeg';
+        }
+
+        $path = strtolower((string) parse_url($url, PHP_URL_PATH));
+        if (str_ends_with($path, '.png')) {
+            return 'image/png';
+        }
+        if (str_ends_with($path, '.gif')) {
+            return 'image/gif';
+        }
+        if (str_ends_with($path, '.webp')) {
+            return 'image/webp';
+        }
+        if (str_ends_with($path, '.svg')) {
+            return 'image/svg+xml';
+        }
+
+        return 'image/jpeg';
+    }
+}
+
 if (! function_exists('tool_icon_url')) {
     function tool_icon_url(?string $nama, ?string $gambar = null): string
     {
