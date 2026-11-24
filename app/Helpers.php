@@ -49,6 +49,10 @@ if (! function_exists('render_markdown')) {
         $allowed = '<p><br><strong><em><u><s><del><ul><ol><li><blockquote><code><pre><a><hr><h1><h2><h3><h4><h5><h6><table><thead><tbody><tr><th><td><span><mark><div>';
 
         $html = strip_tags($html, $allowed);
+        // Strip any malicious inline event handlers (onload, onerror, onmouseover, etc.)
+        $html = preg_replace('/\s*on\w+\s*=\s*(["\']).*?\1/is', '', $html);
+        // Strip javascript: URLs from href attributes
+        $html = preg_replace('/href\s*=\s*(["\'])\s*javascript:[^"\']*\1/is', 'href="#"', $html);
 
         $usedSlugs = [];
         $html = preg_replace_callback('/<h([1-6])>(.*?)<\/h\1>/', function ($m) use (&$usedSlugs) {
@@ -114,17 +118,10 @@ if (! function_exists('og_image_url')) {
         }
 
         // WhatsApp, Facebook, LinkedIn, Twitter crawlers do NOT support WebP for link previews.
-        // For Cloudinary URLs, transform to high-quality JPEG with standard 1200x630 dimensions.
-        if (str_contains($url, 'res.cloudinary.com') && str_contains($url, '/image/upload/')) {
-            if (! str_contains($url, 'f_jpg') && ! str_contains($url, 'f_jpeg')) {
-                $url = preg_replace(
-                    '#/image/upload/#',
-                    '/image/upload/f_jpg,q_auto,w_1200,h_630,c_fill/',
-                    $url
-                );
-                // Ensure extension is .jpg for maximum social media crawler compatibility
-                $url = preg_replace('/\.[a-zA-Z0-9]+$/', '.jpg', $url);
-            }
+        // In Cloudinary, changing the extension from .webp to .jpg automatically delivers a high-quality JPEG
+        // with "Cache-Control: public", ensuring WhatsApp crawler can cache and render the thumbnail.
+        if (str_contains($url, 'res.cloudinary.com')) {
+            $url = preg_replace('/\.(webp|png|gif|svg)$/i', '.jpg', $url);
         }
 
         return $url;

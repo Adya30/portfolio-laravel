@@ -538,15 +538,6 @@
                                     <div class="w-full h-full flex items-center justify-center text-5xl font-bold text-slate-300 dark:text-white/20"
                                         x-text="(p.nama || 'P').charAt(0).toUpperCase()"></div>
                                 </template>
-                                <div x-data="{ copied: false }" class="absolute top-2.5 right-2.5 z-10">
-                                    <button type="button"
-                                        @click.prevent.stop="navigator.clipboard.writeText(p.url); copied = true; setTimeout(() => copied = false, 2000)"
-                                        :title="copied ? t('linkCopied') : t('copyLink')"
-                                        :aria-label="copied ? t('linkCopied') : t('copyLink')"
-                                        class="w-8 h-8 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur border border-slate-200/80 dark:border-white/10 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:text-orange-500 dark:hover:text-orange-400 hover:scale-110 active:scale-95 transition-all shadow-sm">
-                                        <i :class="copied ? 'ri-check-line text-green-500' : 'ri-links-line text-sm'" aria-hidden="true"></i>
-                                    </button>
-                                </div>
                             </div>
                             <div class="p-5 sm:p-6 flex flex-col flex-1">
                                 <h3 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white mb-2 leading-snug group-hover:text-orange-500 transition-colors line-clamp-1"
