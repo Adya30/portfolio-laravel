@@ -1,7 +1,6 @@
 import React from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import CourseLayout, { CourseToggles } from '../../Layouts/CourseLayout';
-import PageBackground from '../../Components/PageBackground';
 import { useApp } from '../../contexts/AppContext';
 
 export default function CourseShow({ course, subbabs = [] }) {
@@ -27,8 +26,6 @@ export default function CourseShow({ course, subbabs = [] }) {
 
     return (
         <CourseLayout topbar={topbar} title={`${course.nama} | Course Material`}>
-            <PageBackground />
-
             <section className="relative z-20 pt-24 sm:pt-28 pb-16 overflow-hidden">
                 <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
                     <header className="mb-10" data-aos="fade-up" data-aos-duration="600">

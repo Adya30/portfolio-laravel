@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from '@inertiajs/react';
 import CourseLayout, { CourseToggles } from '../../Layouts/CourseLayout';
-import PageBackground from '../../Components/PageBackground';
 import ContentBlocks from '../../Components/ContentBlocks';
 import { useApp } from '../../contexts/AppContext';
 
@@ -79,8 +78,6 @@ export default function CourseSubbab({
 
     return (
         <CourseLayout topbar={topbar} title={`${subbabTitle} | ${course.nama}`}>
-            <PageBackground />
-
             <div className="relative z-20 flex min-h-screen pt-4">
                 {/* Mobile Backdrop */}
                 {sidebarOpen && (
@@ -313,7 +310,7 @@ export default function CourseSubbab({
                             </h1>
                         </header>
 
-                        <article className="min-h-75 mt-2 sm:mt-3 space-y-3">
+                        <article className="min-h-75 mt-2 space-y-2">
                             <ContentBlocks blocks={subbabBlocks} parentTitle={subbabTitle} showCopy={true} />
                         </article>
 

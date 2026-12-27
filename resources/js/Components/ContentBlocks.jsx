@@ -32,7 +32,7 @@ export function CodeBlock({ kode, bahasa, showCopy = false }) {
     };
 
     return (
-        <div className="my-3 sm:my-4 rounded-2xl overflow-hidden border border-code-line bg-code shadow-xs">
+        <div className="my-1.5 sm:my-2 rounded-2xl overflow-hidden border border-code-line bg-code shadow-xs">
             <div className="flex items-center justify-between gap-3 px-4 py-2 bg-code-header border-b border-code-line text-xs font-mono text-code-gutter select-none">
                 <div className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-full bg-[#ff5f56]" />
@@ -75,7 +75,7 @@ export default function ContentBlocks({ blocks = [], parentTitle = 'Image', show
     if (!Array.isArray(blocks) || blocks.length === 0) return null;
 
     return (
-        <div className="space-y-4 pt-1">
+        <div className="space-y-2 pt-0.5">
             {blocks.map((block, idx) => {
                 const type = block?.type || '';
 
@@ -84,7 +84,7 @@ export default function ContentBlocks({ blocks = [], parentTitle = 'Image', show
                         <h2
                             key={idx}
                             id={block.heading_id || undefined}
-                            className="scroll-mt-24 font-poppins text-xl sm:text-2xl font-bold text-slate-900 dark:text-white pt-4 first:pt-0 tracking-tight"
+                            className="scroll-mt-24 font-poppins text-xl sm:text-2xl font-bold text-slate-900 dark:text-white pt-2.5 first:pt-0 tracking-tight"
                         >
                             {block.teks}
                         </h2>
@@ -96,7 +96,7 @@ export default function ContentBlocks({ blocks = [], parentTitle = 'Image', show
                         <h3
                             key={idx}
                             id={block.heading_id || undefined}
-                            className="scroll-mt-24 font-poppins text-lg sm:text-xl font-semibold text-slate-800 dark:text-slate-100 pt-2 tracking-tight"
+                            className="scroll-mt-24 font-poppins text-lg sm:text-xl font-semibold text-slate-800 dark:text-slate-100 pt-1 tracking-tight"
                         >
                             {block.teks}
                         </h3>
@@ -132,7 +132,7 @@ export default function ContentBlocks({ blocks = [], parentTitle = 'Image', show
                     ];
 
                     return (
-                        <figure key={idx} className="my-3 sm:my-4 text-center">
+                        <figure key={idx} className="my-1.5 sm:my-2 text-center">
                             <div
                                 className={`inline-block rounded-2xl overflow-hidden border border-slate-200/90 dark:border-white/10 bg-slate-100/70 dark:bg-[#1e293b] p-1.5 sm:p-2 mx-auto ${sizeClass} w-full shadow-2xs`}
                             >
@@ -162,7 +162,7 @@ export default function ContentBlocks({ blocks = [], parentTitle = 'Image', show
                     const href = block.href || '#';
                     const label = block.label || href;
                     return (
-                        <div key={idx} className="my-2">
+                        <div key={idx} className="my-1">
                             <a
                                 href={href}
                                 target="_blank"
@@ -194,23 +194,23 @@ export default function ContentBlocks({ blocks = [], parentTitle = 'Image', show
                 if (type === 'pembatas') {
                     const style = block.style || 'garis';
                     if (style === 'garis') {
-                        return <hr key={idx} className="my-4 border-slate-200 dark:border-white/10" />;
+                        return <hr key={idx} className="my-2 border-slate-200 dark:border-white/10" />;
                     }
                     if (style === 'garis-tebal') {
-                        return <hr key={idx} className="my-4 border-2 border-slate-300 dark:border-white/20 rounded-full" />;
+                        return <hr key={idx} className="my-2 border-2 border-slate-300 dark:border-white/20 rounded-full" />;
                     }
                     if (style === 'dots') {
                         return (
                             <div
                                 key={idx}
-                                className="my-4 text-center text-slate-400 dark:text-slate-500 text-xl tracking-[0.6em] select-none"
+                                className="my-2 text-center text-slate-400 dark:text-slate-500 text-xl tracking-[0.6em] select-none"
                             >
                                 · · ·
                             </div>
                         );
                     }
                     if (style === 'spasi') {
-                        return <div key={idx} className="my-5" />;
+                        return <div key={idx} className="my-3" />;
                     }
                     return null;
                 }
@@ -219,7 +219,7 @@ export default function ContentBlocks({ blocks = [], parentTitle = 'Image', show
                     const headers = block.rendered_headers || block.headers || [];
                     const rows = block.rendered_rows || block.rows || [];
                     return (
-                        <div key={idx} className="my-3 space-y-2">
+                        <div key={idx} className="my-1.5 space-y-1.5">
                             <div className="overflow-x-auto rounded-xl border border-slate-300 dark:border-slate-700 shadow-sm bg-white dark:bg-[#0d1117]">
                                 <table className="w-full text-left text-xs sm:text-sm text-slate-700 dark:text-slate-200 border-collapse">
                                     {headers.length > 0 && (
