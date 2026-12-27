@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\PreventBackHistory;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\TrackVisit;
 use App\Models\User;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -92,7 +94,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // per menit (600) untuk mendukung banyak pengunjung bersamaan (misal 50+ orang dalam 1 jaringan/WiFi)
         $middleware->web(append: [
             SecurityHeaders::class,
+            HandleInertiaRequests::class,
             'throttle:600,1',
+            TrackVisit::class,
         ]);
 
         $middleware->alias([

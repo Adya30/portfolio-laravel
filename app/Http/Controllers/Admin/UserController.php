@@ -8,20 +8,23 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class UserController extends Controller
 {
-    public function index(): View
+    public function index(): InertiaResponse
     {
-        return view('admin.users.index', [
+        return Inertia::render('Admin/Users/Index', [
             'users' => User::orderBy('id', 'desc')->get(),
         ]);
     }
 
-    public function create(): View
+    public function create(): InertiaResponse
     {
-        return view('admin.users.create');
+        return Inertia::render('Admin/Users/Form', [
+            'user' => null,
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -51,9 +54,11 @@ class UserController extends Controller
         return redirect()->route('admin.users.index')->with('success', 'User berhasil ditambahkan.');
     }
 
-    public function edit(User $user): View
+    public function edit(User $user): InertiaResponse
     {
-        return view('admin.users.edit', compact('user'));
+        return Inertia::render('Admin/Users/Form', [
+            'user' => $user,
+        ]);
     }
 
     public function update(Request $request, User $user): RedirectResponse

@@ -41,4 +41,3 @@ test('user with unauthorized role gets 403 custom error page', function () {
         ->assertDontSee('AdyaHandika')
         ->assertDontSee('All rights reserved');
 });
-

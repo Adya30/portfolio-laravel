@@ -10,18 +10,29 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class ProjectController extends Controller
 {
-    public function index(): View
+    public function index(): InertiaResponse
     {
-        return view('admin.projects.index', [
-            'projects' => Project::with('category')->orderBy('sort_order')->get(),
+        return Inertia::render('Admin/Projects/Index', [
+            'projects' => Project::with('category')->orderBy('sort_order')->get()->map(fn ($p) => [
+                'id' => $p->id,
+                'nama' => $p->nama,
+                'desk' => $p->desk,
+                'link' => $p->link,
+                'link_live' => $p->link_live,
+                'gambar' => $p->gambar,
+                'gambar_url' => $p->gambar ? img_url($p->gambar) : null,
+                'category' => $p->category ? ['id' => $p->category->id, 'nama' => $p->category->nama] : null,
+                'sort_order' => $p->sort_order,
+            ]),
         ]);
     }
 
-    public function create(): View
+    public function create(): InertiaResponse
     {
         $defaultBlock = [
             [
@@ -32,9 +43,14 @@ class ProjectController extends Controller
             ],
         ];
 
-        return view('admin.projects.create', [
+        return Inertia::render('Admin/Projects/Form', [
+            'project' => null,
             'categories' => Category::orderBy('id')->get(),
-            'tools' => Tool::orderBy('sort_order')->get(),
+            'tools' => Tool::orderBy('sort_order')->get()->map(fn ($t) => [
+                'id' => $t->id,
+                'nama' => $t->nama,
+                'gambar_url' => tool_icon_url($t->nama, $t->gambar),
+            ]),
             'blocksValue' => $defaultBlock,
         ]);
     }
@@ -54,17 +70,17 @@ class ProjectController extends Controller
         }
 
         $deskIdn = $data['desk_idn'] ?? null;
-        if (empty($deskIdn) && !empty($firstParagraphIdn)) {
+        if (empty($deskIdn) && ! empty($firstParagraphIdn)) {
             $deskIdn = $firstParagraphIdn;
         }
 
         $fullDesk = $data['full_desk'] ?? null;
-        if (empty($fullDesk) && !empty($konten)) {
+        if (empty($fullDesk) && ! empty($konten)) {
             $fullDesk = $this->extractFirstParagraphText($konten, 2000);
         }
 
         $fullDeskIdn = $data['full_desk_idn'] ?? null;
-        if (empty($fullDeskIdn) && !empty($kontenIdn)) {
+        if (empty($fullDeskIdn) && ! empty($kontenIdn)) {
             $fullDeskIdn = $this->extractFirstParagraphText($kontenIdn, 2000);
         }
 
@@ -89,16 +105,23 @@ class ProjectController extends Controller
         return redirect()->route('admin.projects.index')->with('success', 'Project berhasil ditambahkan.');
     }
 
-    public function edit(Project $project): View
+    public function edit(Project $project): InertiaResponse
     {
         $blocksEn = $this->buildInitialBlocks($project->konten, $project->full_desk ?: $project->desk, $project->fitur);
         $blocksIdn = $this->buildInitialBlocks($project->konten_idn, $project->full_desk_idn ?: $project->desk_idn, $project->fitur_idn);
         $blocksValue = $this->mergeProjectBlocks($blocksEn, $blocksIdn);
 
-        return view('admin.projects.edit', [
-            'project' => $project->load('category'),
+        return Inertia::render('Admin/Projects/Form', [
+            'project' => [
+                ...$project->load('category')->toArray(),
+                'gambar_url' => $project->gambar ? img_url($project->gambar) : null,
+            ],
             'categories' => Category::orderBy('id')->get(),
-            'tools' => Tool::orderBy('sort_order')->get(),
+            'tools' => Tool::orderBy('sort_order')->get()->map(fn ($t) => [
+                'id' => $t->id,
+                'nama' => $t->nama,
+                'gambar_url' => tool_icon_url($t->nama, $t->gambar),
+            ]),
             'blocksValue' => $blocksValue,
         ]);
     }
@@ -123,12 +146,12 @@ class ProjectController extends Controller
         }
 
         $fullDesk = $data['full_desk'] ?? null;
-        if (empty($fullDesk) && !empty($konten)) {
+        if (empty($fullDesk) && ! empty($konten)) {
             $fullDesk = $this->extractFirstParagraphText($konten, 2000);
         }
 
         $fullDeskIdn = $data['full_desk_idn'] ?? null;
-        if (empty($fullDeskIdn) && !empty($kontenIdn)) {
+        if (empty($fullDeskIdn) && ! empty($kontenIdn)) {
             $fullDeskIdn = $this->extractFirstParagraphText($kontenIdn, 2000);
         }
 
@@ -209,32 +232,32 @@ class ProjectController extends Controller
 
     private function buildInitialBlocks(?array $konten, ?string $fallbackText, ?array $features = null): array
     {
-        if (!empty($konten) && is_array($konten)) {
+        if (! empty($konten) && is_array($konten)) {
             return $konten;
         }
 
         $blocks = [];
-        if (!empty($fallbackText)) {
+        if (! empty($fallbackText)) {
             $html = collect(explode("\n\n", str_replace("\r\n", "\n", $fallbackText)))
-                ->filter(fn($p) => trim($p) !== '')
-                ->map(fn($p) => '<p>' . e(trim($p)) . '</p>')
+                ->filter(fn ($p) => trim($p) !== '')
+                ->map(fn ($p) => '<p>'.e(trim($p)).'</p>')
                 ->implode('');
             $blocks[] = [
                 'type' => 'paragraf',
-                'teks' => $html ?: '<p>' . e($fallbackText) . '</p>',
+                'teks' => $html ?: '<p>'.e($fallbackText).'</p>',
                 'align' => 'kiri',
             ];
         }
 
-        if (!empty($features) && is_array($features) && count($features) > 0) {
+        if (! empty($features) && is_array($features) && count($features) > 0) {
             $listItems = collect($features)
-                ->filter(fn($f) => trim($f) !== '')
-                ->map(fn($f) => '<li>' . e(trim($f)) . '</li>')
+                ->filter(fn ($f) => trim($f) !== '')
+                ->map(fn ($f) => '<li>'.e(trim($f)).'</li>')
                 ->implode('');
             if ($listItems) {
                 $blocks[] = [
                     'type' => 'paragraf',
-                    'teks' => '<p><strong>Key Features:</strong></p><ul>' . $listItems . '</ul>',
+                    'teks' => '<p><strong>Key Features:</strong></p><ul>'.$listItems.'</ul>',
                     'align' => 'kiri',
                 ];
             }
@@ -349,7 +372,7 @@ class ProjectController extends Controller
     private function extractFirstParagraphText(array $konten, int $limit = 500): ?string
     {
         foreach ($konten as $block) {
-            if (($block['type'] ?? '') === 'paragraf' && !empty($block['teks'])) {
+            if (($block['type'] ?? '') === 'paragraf' && ! empty($block['teks'])) {
                 $plain = trim(html_entity_decode(strip_tags($block['teks']), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
                 if ($plain !== '') {
                     return Str::limit($plain, $limit);

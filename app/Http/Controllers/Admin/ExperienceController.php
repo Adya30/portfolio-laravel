@@ -7,18 +7,31 @@ use App\Models\Experience;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class ExperienceController extends Controller
 {
-    public function index(): View
+    public function index(): InertiaResponse
     {
-        return view('admin.experiences.index', [
-            'experiences' => Experience::orderBy('sort_order')->get(),
+        return Inertia::render('Admin/Experiences/Index', [
+            'experiences' => Experience::orderBy('sort_order')->get()->map(fn ($e) => [
+                'id' => $e->id,
+                'role' => $e->role,
+                'role_idn' => $e->role_idn,
+                'company' => $e->company,
+                'duration' => $e->duration,
+                'location' => $e->location,
+                'desk' => $e->desk,
+                'gambar' => $e->gambar,
+                'gambar_url' => $e->gambar ? img_url($e->gambar) : null,
+                'sort_order' => $e->sort_order,
+            ]),
         ]);
     }
 
-    public function create(): View
+    public function create(): InertiaResponse
     {
         $defaultBlock = [
             [
@@ -29,7 +42,8 @@ class ExperienceController extends Controller
             ],
         ];
 
-        return view('admin.experiences.create', [
+        return Inertia::render('Admin/Experiences/Form', [
+            'experience' => null,
             'blocksValue' => $defaultBlock,
         ]);
     }
@@ -45,7 +59,7 @@ class ExperienceController extends Controller
 
         $desk = $data['desk'] ?? null;
         if (empty($desk)) {
-            $desk = $firstParagraph ?: ($data['role'] . ' at ' . $data['company']);
+            $desk = $firstParagraph ?: ($data['role'].' at '.$data['company']);
         }
 
         $deskIdn = $data['desk_idn'] ?? null;
@@ -75,14 +89,17 @@ class ExperienceController extends Controller
         return redirect()->route('admin.experiences.index')->with('success', 'Pengalaman berhasil ditambahkan.');
     }
 
-    public function edit(Experience $experience): View
+    public function edit(Experience $experience): InertiaResponse
     {
         $blocksEn = $this->buildInitialBlocks($experience->konten, $experience->desk, $experience->responsibilities);
         $blocksIdn = $this->buildInitialBlocks($experience->konten_idn, $experience->desk_idn, $experience->responsibilities_idn);
         $blocksValue = $this->mergeExperienceBlocks($blocksEn, $blocksIdn);
 
-        return view('admin.experiences.edit', [
-            'experience' => $experience,
+        return Inertia::render('Admin/Experiences/Form', [
+            'experience' => [
+                ...$experience->toArray(),
+                'gambar_url' => $experience->gambar ? img_url($experience->gambar) : null,
+            ],
             'blocksValue' => $blocksValue,
         ]);
     }
@@ -98,7 +115,7 @@ class ExperienceController extends Controller
 
         $desk = $data['desk'] ?? null;
         if (empty($desk)) {
-            $desk = $firstParagraph ?: ($experience->desk ?: ($data['role'] . ' at ' . $data['company']));
+            $desk = $firstParagraph ?: ($experience->desk ?: ($data['role'].' at '.$data['company']));
         }
 
         $deskIdn = $data['desk_idn'] ?? null;
@@ -185,10 +202,10 @@ class ExperienceController extends Controller
     private function extractFirstParagraphText(array $konten, int $limit = 500): ?string
     {
         foreach ($konten as $block) {
-            if (($block['type'] ?? '') === 'paragraf' && !empty($block['teks'])) {
+            if (($block['type'] ?? '') === 'paragraf' && ! empty($block['teks'])) {
                 $plain = trim(html_entity_decode(strip_tags($block['teks']), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
                 if ($plain !== '') {
-                    return \Illuminate\Support\Str::limit($plain, $limit);
+                    return Str::limit($plain, $limit);
                 }
             }
         }
@@ -198,34 +215,34 @@ class ExperienceController extends Controller
 
     private function buildInitialBlocks(?array $konten, ?string $fallbackText, ?array $responsibilities = null): array
     {
-        if (!empty($konten) && is_array($konten) && count($konten) > 0) {
+        if (! empty($konten) && is_array($konten) && count($konten) > 0) {
             return $konten;
         }
 
         $blocks = [];
 
-        if (!empty($fallbackText) && trim($fallbackText) !== '') {
+        if (! empty($fallbackText) && trim($fallbackText) !== '') {
             $paragraphs = preg_split("/\r\n|\n|\r/", trim($fallbackText));
             $html = collect($paragraphs)
-                ->filter(fn($p) => trim($p) !== '')
-                ->map(fn($p) => '<p>' . e(trim($p)) . '</p>')
+                ->filter(fn ($p) => trim($p) !== '')
+                ->map(fn ($p) => '<p>'.e(trim($p)).'</p>')
                 ->implode('');
             $blocks[] = [
                 'type' => 'paragraf',
-                'teks' => $html ?: '<p>' . e($fallbackText) . '</p>',
+                'teks' => $html ?: '<p>'.e($fallbackText).'</p>',
                 'align' => 'kiri',
             ];
         }
 
-        if (!empty($responsibilities) && is_array($responsibilities) && count($responsibilities) > 0) {
+        if (! empty($responsibilities) && is_array($responsibilities) && count($responsibilities) > 0) {
             $listItems = collect($responsibilities)
-                ->filter(fn($r) => trim($r) !== '')
-                ->map(fn($r) => '<li>' . e(trim($r)) . '</li>')
+                ->filter(fn ($r) => trim($r) !== '')
+                ->map(fn ($r) => '<li>'.e(trim($r)).'</li>')
                 ->implode('');
             if ($listItems) {
                 $blocks[] = [
                     'type' => 'paragraf',
-                    'teks' => '<p><strong>Key Responsibilities:</strong></p><ul>' . $listItems . '</ul>',
+                    'teks' => '<p><strong>Key Responsibilities:</strong></p><ul>'.$listItems.'</ul>',
                     'align' => 'kiri',
                 ];
             }

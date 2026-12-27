@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminAiController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CertificateController;
 use App\Http\Controllers\Admin\CourseController;
@@ -80,6 +81,9 @@ Route::middleware(['auth', EnsureMateriRoleAccess::class, 'prevent-back-history'
     Route::resource('tools', ToolController::class);
     Route::resource('certificates', CertificateController::class);
     Route::resource('experiences', ExperienceController::class);
+
+    Route::post('ai/chat', [AdminAiController::class, 'chat'])->name('ai.chat');
+    Route::post('ai/upload-image', [AdminAiController::class, 'upload'])->name('ai.upload-image');
 
     Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('profile', [ProfileController::class, 'update'])->name('profile.update');

@@ -9,7 +9,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class ProfileController extends Controller
 {
@@ -20,10 +21,15 @@ class ProfileController extends Controller
         $this->twoFactorAuth = $twoFactorAuth;
     }
 
-    public function edit(): View
+    public function edit(): InertiaResponse
     {
-        return view('admin.profile.edit', [
-            'profile' => Profile::firstOrCreate(['id' => 1]),
+        $profile = Profile::firstOrCreate(['id' => 1]);
+
+        return Inertia::render('Admin/Profile/Edit', [
+            'profile' => [
+                ...$profile->toArray(),
+                'hero_image_url' => $profile->hero_image ? img_url($profile->hero_image) : null,
+            ],
         ]);
     }
 
@@ -128,12 +134,12 @@ class ProfileController extends Controller
     /**
      * Show the 2FA setup form with QR code.
      */
-    public function showTwoFactorSetup(): View
+    public function showTwoFactorSetup(): InertiaResponse
     {
         $user = request()->user();
 
         if ($user->hasTwoFactorEnabled()) {
-            return view('admin.profile.two-factor-enabled', [
+            return Inertia::render('Admin/Profile/TwoFactorEnabled', [
                 'profile' => Profile::firstOrCreate(['id' => 1]),
             ]);
         }
@@ -149,7 +155,7 @@ class ProfileController extends Controller
         // Store secret temporarily in session for verification
         session(['2fa_setup_secret' => $secret]);
 
-        return view('admin.profile.two-factor-setup', [
+        return Inertia::render('Admin/Profile/TwoFactorSetup', [
             'profile' => Profile::firstOrCreate(['id' => 1]),
             'qrUrl' => $qrUrl,
             'secret' => $secret,

@@ -7,20 +7,30 @@ use App\Models\Tool;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class ToolController extends Controller
 {
-    public function index(): View
+    public function index(): InertiaResponse
     {
-        return view('admin.tools.index', [
-            'tools' => Tool::orderBy('sort_order')->get(),
+        return Inertia::render('Admin/Tools/Index', [
+            'tools' => Tool::orderBy('sort_order')->get()->map(fn ($t) => [
+                'id' => $t->id,
+                'nama' => $t->nama,
+                'ket' => $t->ket,
+                'gambar' => $t->gambar,
+                'gambar_url' => tool_icon_url($t->nama, $t->gambar),
+                'sort_order' => $t->sort_order,
+            ]),
         ]);
     }
 
-    public function create(): View
+    public function create(): InertiaResponse
     {
-        return view('admin.tools.create');
+        return Inertia::render('Admin/Tools/Form', [
+            'tool' => null,
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -37,9 +47,18 @@ class ToolController extends Controller
         return redirect()->route('admin.tools.index')->with('success', 'Tool berhasil ditambahkan.');
     }
 
-    public function edit(Tool $tool): View
+    public function edit(Tool $tool): InertiaResponse
     {
-        return view('admin.tools.edit', compact('tool'));
+        return Inertia::render('Admin/Tools/Form', [
+            'tool' => [
+                'id' => $tool->id,
+                'nama' => $tool->nama,
+                'ket' => $tool->ket,
+                'gambar' => $tool->gambar,
+                'gambar_url' => $tool->gambar ? img_url($tool->gambar) : null,
+                'sort_order' => $tool->sort_order,
+            ],
+        ]);
     }
 
     public function update(Request $request, Tool $tool): RedirectResponse

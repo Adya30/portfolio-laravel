@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\CourseController;
 use App\Models\Course;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Inertia\Testing\AssertableInertia as Assert;
 
 test('admin can create a course material', function () {
     $user = User::factory()->create();
@@ -28,8 +29,12 @@ test('course index page shows material panels', function () {
 
     $this->get(route('course.index'))
         ->assertOk()
-        ->assertSee('Dasar-Dasar HTML & CSS')
-        ->assertSee('Struktur halaman web dengan semantic HTML dan CSS.');
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Course/Index')
+            ->has('courses', 1)
+            ->where('courses.0.nama', 'Dasar-Dasar HTML & CSS')
+            ->where('courses.0.desk', 'Struktur halaman web dengan semantic HTML dan CSS.')
+        );
 });
 
 test('course show page lists subbab overview with links to detail', function () {
@@ -45,10 +50,13 @@ test('course show page lists subbab overview with links to detail', function () 
 
     $this->get(route('course.show', $course))
         ->assertOk()
-        ->assertSee('JavaScript Dasar')
-        ->assertSee('Variabel')
-        ->assertSee('Daftar Subbab')
-        ->assertSee(route('course.subbab', [$course, 'variabel']), false);
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Course/Show')
+            ->where('course.nama', 'JavaScript Dasar')
+            ->has('subbabs', 1)
+            ->where('subbabs.0.judul', 'Variabel')
+            ->where('subbabs.0.url', route('course.subbab', [$course, 'variabel']))
+        );
 });
 
 test('course subbab detail page renders content blocks', function () {
@@ -64,10 +72,13 @@ test('course subbab detail page renders content blocks', function () {
 
     $this->get(route('course.subbab', [$course, 'variabel']))
         ->assertOk()
-        ->assertSee('Variabel')
-        ->assertSee('JavaScript membuat halaman web interaktif.')
-        ->assertSee("const nama = 'Adya';")
-        ->assertSee('language-javascript', false);
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Course/Subbab')
+            ->where('subbabTitle', 'Variabel')
+            ->where('subbabBlocks.1.teks', 'JavaScript membuat halaman web interaktif.')
+            ->where('subbabBlocks.2.bahasa', 'javascript')
+            ->where('subbabBlocks.2.kode', "const nama = 'Adya';")
+        );
 });
 
 test('course subbab detail page has sidebar navigation', function () {
@@ -82,10 +93,12 @@ test('course subbab detail page has sidebar navigation', function () {
 
     $this->get(route('course.subbab', [$course, 'variabel']))
         ->assertOk()
-        ->assertSee('Variabel')
-        ->assertSee('Fungsi')
-        ->assertSee(route('course.subbab', [$course, 'variabel']), false)
-        ->assertSee(route('course.subbab', [$course, 'fungsi']), false);
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Course/Subbab')
+            ->has('subbabs', 2)
+            ->where('subbabs.0.url', route('course.subbab', [$course, 'variabel']))
+            ->where('subbabs.1.url', route('course.subbab', [$course, 'fungsi']))
+        );
 });
 
 test('course subbab reader separates both heading levels without numbers', function () {
@@ -100,11 +113,14 @@ test('course subbab reader separates both heading levels without numbers', funct
 
     $this->get(route('course.subbab', [$course, 'variabel']))
         ->assertOk()
-        ->assertSee('<h2 id="deklarasi"', false)
-        ->assertSee('<h3 id="dengan-const"', false)
-        ->assertDontSee('border-l-2 border-blue-200', false)
-        ->assertDontSee('>1.1', false)
-        ->assertSee('Dengan const');
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Course/Subbab')
+            ->where('subbabBlocks.1.heading_id', 'deklarasi')
+            ->where('subbabBlocks.2.heading_id', 'dengan-const')
+            ->where('tocItems.0.level', 2)
+            ->where('tocItems.1.level', 3)
+            ->where('tocItems.1.judul', 'Dengan const')
+        );
 });
 
 test('admin keeps a level 3 sub heading block when saving a subbab', function () {
@@ -148,10 +164,14 @@ test('admin show page lists the materi subbabs with editor links', function () {
     $this->actingAs($user)
         ->get(route('admin.courses.show', $course))
         ->assertOk()
-        ->assertSee('Apa itu Laravel?')
-        ->assertSee('Routing')
-        ->assertSee(route('admin.courses.subbab.edit', [$course, 0]), false)
-        ->assertSee(route('admin.courses.subbab.edit', [$course, 3]), false);
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Admin/Courses/Show')
+            ->has('subbabs', 2)
+            ->where('subbabs.0.judul', 'Apa itu Laravel?')
+            ->where('subbabs.0.block_index', 0)
+            ->where('subbabs.1.judul', 'Routing')
+            ->where('subbabs.1.block_index', 3)
+        );
 });
 
 test('admin subbab edit form renders the block editor', function () {
@@ -166,8 +186,11 @@ test('admin subbab edit form renders the block editor', function () {
     $this->actingAs($user)
         ->get(route('admin.courses.subbab.edit', [$course, 0]))
         ->assertOk()
-        ->assertSee('courseContentEditor', false)
-        ->assertSee('Sisipkan blok', false);
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Admin/Courses/EditSubbab')
+            ->where('subbabTitle', 'Apa itu Laravel?')
+            ->has('subbabBlocks', 1)
+        );
 });
 
 test('course pages do not include the portfolio navbar menu', function () {
@@ -207,8 +230,10 @@ test('admin course create form has sort_order field', function () {
     $this->actingAs($user)
         ->get(route('admin.courses.create'))
         ->assertOk()
-        ->assertSee('sort_order', false)
-        ->assertSee('Urutan Tampil');
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Admin/Courses/Form')
+            ->where('course', null)
+        );
 });
 
 test('admin can store and update subbab and it appears in course show', function () {
@@ -256,18 +281,15 @@ test('course subbab TOC and content disambiguates duplicate subheading names und
 
     $this->get(route('course.subbab', [$course, 'relasi-kelas']))
         ->assertOk()
-        ->assertSee('href="#1-association"', false)
-        ->assertSee('<h2 id="1-association"', false)
-        ->assertSee('href="#1-association-pengertian"', false)
-        ->assertSee('<h3 id="1-association-pengertian"', false)
-        ->assertSee('href="#1-association-implementasi"', false)
-        ->assertSee('<h3 id="1-association-implementasi"', false)
-        ->assertSee('href="#2-aggregation"', false)
-        ->assertSee('<h2 id="2-aggregation"', false)
-        ->assertSee('href="#2-aggregation-pengertian"', false)
-        ->assertSee('<h3 id="2-aggregation-pengertian"', false)
-        ->assertSee('href="#2-aggregation-implementasi"', false)
-        ->assertSee('<h3 id="2-aggregation-implementasi"', false);
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Course/Subbab')
+            ->where('tocItems.0.id', '1-association')
+            ->where('tocItems.1.id', '1-association-pengertian')
+            ->where('tocItems.2.id', '1-association-implementasi')
+            ->where('tocItems.3.id', '2-aggregation')
+            ->where('tocItems.4.id', '2-aggregation-pengertian')
+            ->where('tocItems.5.id', '2-aggregation-implementasi')
+        );
 });
 
 test('admin subbab GET request redirects to edit page to prevent 405 error', function () {
@@ -283,6 +305,3 @@ test('admin subbab GET request redirects to edit page to prevent 405 error', fun
         ->get(route('admin.courses.subbab.show', [$course, 0]))
         ->assertRedirect(route('admin.courses.subbab.edit', [$course, 0]));
 });
-
-
-

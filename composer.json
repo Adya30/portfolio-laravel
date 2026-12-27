@@ -11,6 +11,7 @@
     "require": {
         "php": "^8.5",
         "cloudinary/cloudinary_php": "^3.0",
+        "inertiajs/inertia-laravel": "^3.8",
         "laravel/framework": "^13.8",
         "laravel/tinker": "^3.0",
         "league/commonmark": "^2.10",

@@ -9,20 +9,30 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class CourseController extends Controller
 {
     private const DEFAULT_SUBBAB_PREFIX = 'Subbab ';
 
-    public function index(): View
+    public function index(): InertiaResponse
     {
-        return view('admin.courses.index', [
-            'courses' => Course::orderBy('sort_order')->get(),
+        return Inertia::render('Admin/Courses/Index', [
+            'courses' => Course::orderBy('sort_order')->get()->map(fn ($c) => [
+                'id' => $c->id,
+                'nama' => $c->nama,
+                'nama_idn' => $c->nama_idn,
+                'desk' => $c->desk,
+                'gambar' => $c->gambar,
+                'gambar_url' => $c->gambar ? img_url($c->gambar) : null,
+                'subbab_count' => collect($c->konten ?? [])->where('type', 'subbab')->count(),
+                'sort_order' => $c->sort_order,
+            ]),
         ]);
     }
 
-    public function show(Course $course): View
+    public function show(Course $course): InertiaResponse
     {
         $subbabs = [];
 
@@ -36,15 +46,20 @@ class CourseController extends Controller
             }
         }
 
-        return view('admin.courses.show', [
-            'course' => $course,
+        return Inertia::render('Admin/Courses/Show', [
+            'course' => [
+                ...$course->toArray(),
+                'gambar_url' => $course->gambar ? img_url($course->gambar) : null,
+            ],
             'subbabs' => $subbabs,
         ]);
     }
 
-    public function create(): View
+    public function create(): InertiaResponse
     {
-        return view('admin.courses.create');
+        return Inertia::render('Admin/Courses/Form', [
+            'course' => null,
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -64,9 +79,14 @@ class CourseController extends Controller
         return redirect()->route('admin.courses.show', $course)->with('success', 'Materi berhasil ditambahkan. Silakan tambahkan subbab.');
     }
 
-    public function edit(Course $course): View
+    public function edit(Course $course): InertiaResponse
     {
-        return view('admin.courses.edit', compact('course'));
+        return Inertia::render('Admin/Courses/Form', [
+            'course' => [
+                ...$course->toArray(),
+                'gambar_url' => $course->gambar ? img_url($course->gambar) : null,
+            ],
+        ]);
     }
 
     public function update(Request $request, Course $course): RedirectResponse
@@ -97,7 +117,7 @@ class CourseController extends Controller
         return redirect()->route('admin.courses.subbab.edit', [$course, $blockIndex]);
     }
 
-    public function editSubbab(Course $course, int $blockIndex): View
+    public function editSubbab(Course $course, int $blockIndex): InertiaResponse
     {
         $allBlocks = $course->konten ?? [];
 
@@ -124,7 +144,7 @@ class CourseController extends Controller
             ];
         }
 
-        return view('admin.courses.edit-subbab', [
+        return Inertia::render('Admin/Courses/EditSubbab', [
             'course' => $course,
             'subbabBlocks' => $subbabBlocks,
             'blockIndex' => $blockIndex,

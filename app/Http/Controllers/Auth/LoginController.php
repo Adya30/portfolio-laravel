@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class LoginController extends Controller
 {
@@ -18,16 +20,18 @@ class LoginController extends Controller
 
     protected const MAX_DECAY_SECONDS = 1800;
 
-    public function showLoginForm(): View|RedirectResponse
+    public function showLoginForm(): InertiaResponse|RedirectResponse
     {
         if (Auth::check()) {
-            /** @var \App\Models\User|null $user */
+            /** @var User|null $user */
             $user = Auth::user();
 
             return redirect()->route($user?->isMateriOnly() ? 'admin.courses.index' : 'admin.dashboard');
         }
 
-        return view('auth.login');
+        return Inertia::render('Auth/Login', [
+            'seo' => ['title' => 'Login - Adya Portfolio'],
+        ]);
     }
 
     public function login(Request $request): RedirectResponse

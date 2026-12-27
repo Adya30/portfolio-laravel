@@ -3,6 +3,7 @@
 use App\Models\Category;
 use App\Models\Project;
 use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
 
 test('admin can create a category', function () {
     $user = User::factory()->create();
@@ -35,7 +36,10 @@ test('landing page renders the category filter buttons', function () {
 
     $this->get(route('landing'))
         ->assertOk()
-        ->assertSee('projectGallery', false)
-        ->assertSee('Web Application', false)
-        ->assertSee('Blog', false);
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Landing/Home')
+            ->has('categories', 2)
+            ->where('categories.0.nama', 'Web Application')
+            ->where('categories.1.nama', 'Blog')
+        );
 });

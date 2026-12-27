@@ -31,6 +31,7 @@ class SqlDumpSeeder extends Seeder
 
         if (! file_exists($sqlPath)) {
             $this->command?->error("File SQL dump tidak ditemukan di: {$sqlPath}");
+
             return;
         }
 
@@ -46,12 +47,14 @@ class SqlDumpSeeder extends Seeder
             foreach ($this->targetTables as $table) {
                 if (! Schema::hasTable($table)) {
                     $this->command?->warn("Tabel `{$table}` tidak ditemukan dalam schema, dilewati.");
+
                     continue;
                 }
 
                 $statements = $this->getTableInsertStatements($sql, $table);
                 if (empty($statements)) {
                     $this->command?->line("Tabel `{$table}`: tidak ada statement INSERT.");
+
                     continue;
                 }
 
@@ -81,7 +84,7 @@ class SqlDumpSeeder extends Seeder
             $this->enableForeignKeys($driver);
         }
 
-        $this->command?->info("Semua data dari adyakomp_adyaportfolio.sql berhasil di-seed!");
+        $this->command?->info('Semua data dari adyakomp_adyaportfolio.sql berhasil di-seed!');
     }
 
     /**
@@ -134,11 +137,13 @@ class SqlDumpSeeder extends Seeder
                     } elseif ($ch === $stringChar) {
                         $inString = false;
                     }
+
                     continue;
                 }
                 if ($ch === "'" || $ch === '"') {
                     $inString = true;
                     $stringChar = $ch;
+
                     continue;
                 }
                 if ($ch === ';') {
@@ -168,7 +173,7 @@ class SqlDumpSeeder extends Seeder
         }
 
         $table = $m[1];
-        $cols = array_map(fn($c) => trim(str_replace(['`', ' '], '', $c)), explode(',', $m[2]));
+        $cols = array_map(fn ($c) => trim(str_replace(['`', ' '], '', $c)), explode(',', $m[2]));
 
         $valStr = trim($m[3]);
         $len = strlen($valStr);
@@ -188,16 +193,26 @@ class SqlDumpSeeder extends Seeder
             if ($inString) {
                 if ($escaped) {
                     switch ($ch) {
-                        case '0': $currentVal .= "\0"; break;
-                        case 'b': $currentVal .= "\b"; break;
-                        case 'n': $currentVal .= "\n"; break;
-                        case 'r': $currentVal .= "\r"; break;
-                        case 't': $currentVal .= "\t"; break;
-                        case 'Z': $currentVal .= "\x1a"; break;
-                        case '\\': $currentVal .= "\\"; break;
-                        case '\'': $currentVal .= "'"; break;
-                        case '"': $currentVal .= '"'; break;
-                        default: $currentVal .= $ch; break;
+                        case '0': $currentVal .= "\0";
+                            break;
+                        case 'b': $currentVal .= "\b";
+                            break;
+                        case 'n': $currentVal .= "\n";
+                            break;
+                        case 'r': $currentVal .= "\r";
+                            break;
+                        case 't': $currentVal .= "\t";
+                            break;
+                        case 'Z': $currentVal .= "\x1a";
+                            break;
+                        case '\\': $currentVal .= '\\';
+                            break;
+                        case '\'': $currentVal .= "'";
+                            break;
+                        case '"': $currentVal .= '"';
+                            break;
+                        default: $currentVal .= $ch;
+                            break;
                     }
                     $escaped = false;
                 } elseif ($ch === '\\') {
@@ -213,6 +228,7 @@ class SqlDumpSeeder extends Seeder
                 } else {
                     $currentVal .= $ch;
                 }
+
                 continue;
             }
 
@@ -221,6 +237,7 @@ class SqlDumpSeeder extends Seeder
                 $stringChar = $ch;
                 $currentVal = '';
                 $wasQuoted = true;
+
                 continue;
             }
 
@@ -229,6 +246,7 @@ class SqlDumpSeeder extends Seeder
                 $currentRow = [];
                 $currentVal = '';
                 $wasQuoted = false;
+
                 continue;
             }
 
@@ -239,6 +257,7 @@ class SqlDumpSeeder extends Seeder
                 $currentVal = '';
                 $inRow = false;
                 $wasQuoted = false;
+
                 continue;
             }
 
@@ -246,6 +265,7 @@ class SqlDumpSeeder extends Seeder
                 $currentRow[] = $this->formatVal($currentVal, $wasQuoted);
                 $currentVal = '';
                 $wasQuoted = false;
+
                 continue;
             }
 
@@ -274,6 +294,7 @@ class SqlDumpSeeder extends Seeder
             if (is_numeric($trimmed)) {
                 return $trimmed + 0;
             }
+
             return $trimmed;
         }
 

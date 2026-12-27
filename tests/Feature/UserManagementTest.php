@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
 
 test('admin can access user management page', function () {
     $admin = User::factory()->create(['role' => 'admin']);
@@ -8,8 +9,11 @@ test('admin can access user management page', function () {
     $this->actingAs($admin)
         ->get(route('admin.users.index'))
         ->assertOk()
-        ->assertSee('Daftar Pengguna Panel Admin')
-        ->assertSee($admin->name);
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Admin/Users/Index')
+            ->has('users', 1)
+            ->where('users.0.name', $admin->name)
+        );
 });
 
 test('admin can create a new user with role materi', function () {

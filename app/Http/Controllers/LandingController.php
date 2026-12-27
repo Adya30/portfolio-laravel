@@ -14,11 +14,13 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Illuminate\View\View;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class LandingController extends Controller
 {
-    public function index(): View
+    public function index(): InertiaResponse
     {
         $profile = profile();
         $categories = Category::orderBy('id')->get();
@@ -58,15 +60,54 @@ class LandingController extends Controller
             return null;
         });
 
-        return view('landing.landing', [
-            'profile' => $profile,
-            'categories' => $categories,
-            'projects' => $projects,
-            'tools' => $tools,
-            'experiences' => $experiences,
-            'certificates' => $certificates,
+        $toolNames = $tools->keyBy('id')->map->nama;
+
+        return Inertia::render('Landing/Home', [
+            'categories' => $categories->map(fn ($c) => ['id' => $c->id, 'nama' => $c->nama])->values(),
+            'tools' => $tools->map(fn ($t) => [
+                'id' => $t->id,
+                'img' => img_url($t->gambar),
+                'nama' => $t->nama,
+                'ket' => $t->ket,
+            ])->values(),
+            'projects' => $projects->map(fn ($p) => [
+                'id' => $p->id,
+                'url' => route('project.show', $p),
+                'img' => img_url($p->gambar),
+                'nama' => $p->nama,
+                'desk' => $p->desk,
+                'deskIdn' => $p->desk_idn,
+                'tools' => collect($p->tools ?? [])->map(fn ($t) => $toolNames[$t] ?? $t)->values(),
+                'link' => $p->link,
+                'categoryId' => $p->category_id,
+            ])->values(),
+            'experiences' => $experiences->map(fn ($e) => [
+                'id' => $e->id,
+                'url' => route('experience.show', $e),
+                'role' => $e->role,
+                'roleIdn' => $e->role_idn,
+                'company' => $e->company,
+                'duration' => $e->duration,
+                'location' => $e->location,
+                'desc' => $e->desk,
+                'descIdn' => $e->desk_idn,
+                'img' => $e->gambar ? img_url($e->gambar) : null,
+                'skills' => $e->skills ?? [],
+            ])->values(),
+            'certificates' => $certificates->map(fn ($c) => [
+                'id' => $c->id,
+                'url' => route('certificate.show', $c),
+                'img' => img_url($c->gambar),
+                'nama' => $c->nama,
+                'namaIdn' => $c->nama_idn,
+                'penerbit' => $c->penerbit,
+                'tanggal' => $c->tanggal,
+                'desk' => $c->desk,
+                'deskIdn' => $c->desk_idn,
+            ])->values(),
             'githubData' => $githubData,
             'githubUsername' => $githubUsername,
+            'activeNav' => 'beranda',
             'seo' => [
                 'title' => $name.' | Web Developer & UI Designer Portfolio',
                 'description' => $profile->tagline
@@ -133,13 +174,21 @@ class LandingController extends Controller
         ]);
     }
 
-    public function courseIndex(): View
+    public function courseIndex(): InertiaResponse
     {
         $courses = Course::orderBy('sort_order')->get();
         $ogImage = $this->resolveImageUrl(null);
 
-        return view('course.index', [
-            'courses' => $courses,
+        return Inertia::render('Course/Index', [
+            'courses' => $courses->map(fn ($course) => [
+                'id' => $course->id,
+                'slug' => $course->slug,
+                'nama' => $course->nama,
+                'desk' => $course->desk,
+                'gambar_url' => $course->gambar ? img_url($course->gambar) : null,
+                'subbab_count' => collect($course->konten ?? [])->where('type', 'subbab')->count(),
+                'url' => route('course.show', $course),
+            ])->values(),
             'activeNav' => 'course',
             'seo' => [
                 'title' => 'Course Programming | Materi Pembelajaran Web Development',
@@ -176,18 +225,39 @@ class LandingController extends Controller
         ]);
     }
 
-    public function showCourse(Course $course): View
+    public function showCourse(Course $course): InertiaResponse
     {
         $allCourses = Course::orderBy('sort_order')->get();
         $courseIndex = $allCourses->search(fn ($item) => $item->id === $course->id);
         $courseImage = $this->resolveImageUrl($course->gambar);
 
-        return view('course.show', [
-            'course' => $course,
-            'allCourses' => $allCourses,
+        $subbabs = [];
+        foreach ($course->konten ?? [] as $idx => $block) {
+            if (($block['type'] ?? '') === 'subbab') {
+                $slug = $course->getSubbabSlugByIndex($idx);
+                if ($slug) {
+                    $subbabs[] = [
+                        'index' => $idx,
+                        'judul' => $block['judul'] ?? '',
+                        'slug' => $slug,
+                        'url' => route('course.subbab', [$course, $slug]),
+                    ];
+                }
+            }
+        }
+
+        return Inertia::render('Course/Show', [
+            'course' => [
+                'id' => $course->id,
+                'slug' => $course->slug,
+                'nama' => $course->nama,
+                'desk' => $course->desk,
+                'desk_idn' => $course->desk_idn,
+                'gambar_url' => $course->gambar ? img_url($course->gambar) : null,
+            ],
+            'subbabs' => $subbabs,
             'courseIndex' => $courseIndex === false ? 0 : $courseIndex,
             'totalCourses' => $allCourses->count(),
-            ...$this->navigation($course, $allCourses),
             'activeNav' => 'course',
             'seo' => [
                 'title' => $course->nama.' | Course Material',
@@ -226,7 +296,7 @@ class LandingController extends Controller
         ]);
     }
 
-    public function showSubbab(Course $course, string $subbabSlug): View
+    public function showSubbab(Course $course, string $subbabSlug): InertiaResponse
     {
         $index = $course->getSubbabIndexBySlug($subbabSlug);
 
@@ -260,23 +330,30 @@ class LandingController extends Controller
                     'index' => $si,
                     'judul' => $blocks[$si]['judul'] ?? '',
                     'slug' => $slug,
+                    'url' => route('course.subbab', [$course, $slug]),
                 ];
             }
         }
 
         $subbabPos = $pos;
-        $codeLangs = ['php', 'javascript', 'typescript', 'html', 'css', 'sql', 'python', 'bash', 'json', 'csharp', 'java'];
         $subbabTitle = $blocks[$index]['judul'] ?? 'Subbab';
         $subbabImage = $this->resolveImageUrl($course->gambar);
+        [$preparedBlocks, $tocItems] = $this->prepareSubbabBlocks($subbabBlocks);
 
-        return view('course.subbab', [
-            'course' => $course,
-            'subbabBlocks' => $subbabBlocks,
+        return Inertia::render('Course/Subbab', [
+            'course' => [
+                'id' => $course->id,
+                'slug' => $course->slug,
+                'nama' => $course->nama,
+                'desk' => $course->desk,
+                'url' => route('course.show', $course),
+            ],
+            'subbabTitle' => $subbabTitle,
+            'subbabBlocks' => $preparedBlocks,
+            'tocItems' => $tocItems,
             'subbabs' => $subbabs,
             'currentSubbabIndex' => $index,
             'currentSubbabPos' => $subbabPos,
-            'allCourses' => Course::orderBy('sort_order')->get(),
-            'codeLangs' => $codeLangs,
             'prevSubbab' => $subbabPos > 0 ? $subbabs[$subbabPos - 1] : null,
             'nextSubbab' => $subbabPos < count($subbabs) - 1 ? $subbabs[$subbabPos + 1] : null,
             'activeNav' => 'course',
@@ -323,24 +400,43 @@ class LandingController extends Controller
         ]);
     }
 
-    public function showProject(Project $project): View
+    public function showProject(Project $project): InertiaResponse
     {
         $allTools = Tool::orderBy('sort_order')->get();
+        $project->load('category');
 
         $projectTools = collect($project->tools ?? [])->map(
             fn ($item) => $allTools->firstWhere('id', $item)
                 ?? $allTools->firstWhere('nama', $item)
                 ?? (object) ['nama' => (string) $item, 'gambar' => null]
-        )->values();
+        )->map(fn ($t) => [
+            'nama' => $t->nama,
+            'gambar_url' => tool_icon_url($t->nama, $t->gambar ?? null),
+        ])->values();
 
         $projectImage = $this->resolveImageUrl($project->gambar);
         $projectDesc = trim(preg_replace('/\s+/', ' ', strip_tags($project->full_desk ?? ($project->desk ?? ''))));
-        $seoDesc = \Illuminate\Support\Str::limit($projectDesc ?: $project->nama, 200, '...');
+        $seoDesc = Str::limit($projectDesc ?: $project->nama, 200, '...');
+        $nav = $this->navigation($project, Project::orderBy('sort_order')->get());
 
-        return view('landing.project', [
-            'project' => $project,
+        return Inertia::render('Landing/ProjectShow', [
+            'project' => [
+                'id' => $project->id,
+                'nama' => $project->nama,
+                'desk' => $project->desk,
+                'desk_idn' => $project->desk_idn,
+                'full_desk' => $project->full_desk,
+                'full_desk_idn' => $project->full_desk_idn,
+                'link' => $project->link,
+                'link_live' => $project->link_live,
+                'gambar_url' => $project->gambar ? img_url($project->gambar) : null,
+                'category' => $project->category ? ['id' => $project->category->id, 'nama' => $project->category->nama] : null,
+                'blocks_en' => $this->prepareBlocks($project->konten ?? []),
+                'blocks_idn' => $this->prepareBlocks($project->konten_idn ?? []),
+            ],
             'projectTools' => $projectTools,
-            ...$this->navigation($project, Project::orderBy('sort_order')->get()),
+            'prev' => $nav['prev'] ? ['url' => route('project.show', $nav['prev']), 'nama' => $nav['prev']->nama] : null,
+            'next' => $nav['next'] ? ['url' => route('project.show', $nav['next']), 'nama' => $nav['next']->nama] : null,
             'activeNav' => 'proyek',
             'seo' => [
                 'title' => $project->nama.' | Project Portfolio',
@@ -383,7 +479,7 @@ class LandingController extends Controller
         ]);
     }
 
-    public function showExperience(Experience $experience): View
+    public function showExperience(Experience $experience): InertiaResponse
     {
         $allTools = Tool::orderBy('sort_order')->get();
 
@@ -392,14 +488,35 @@ class LandingController extends Controller
                 ?? $allTools->firstWhere('nama', $item)
                 ?? $allTools->firstWhere(fn ($t) => strcasecmp($t->nama, (string) $item) === 0)
                 ?? (object) ['nama' => (string) $item, 'gambar' => null]
-        )->values();
+        )->map(fn ($t) => [
+            'nama' => $t->nama,
+            'gambar_url' => tool_icon_url($t->nama, $t->gambar ?? null),
+        ])->values();
 
         $expImage = $this->resolveImageUrl($experience->gambar);
+        $nav = $this->navigation($experience, Experience::orderBy('sort_order')->get());
 
-        return view('landing.experience', [
-            'experience' => $experience,
+        return Inertia::render('Landing/ExperienceShow', [
+            'experience' => [
+                'id' => $experience->id,
+                'role' => $experience->role,
+                'role_idn' => $experience->role_idn,
+                'company' => $experience->company,
+                'duration' => $experience->duration,
+                'location' => $experience->location,
+                'desk' => $experience->desk,
+                'desk_idn' => $experience->desk_idn,
+                'practicum_desc' => $experience->practicum_desc,
+                'practicum_desc_idn' => $experience->practicum_desc_idn,
+                'responsibilities' => $experience->responsibilities ?? [],
+                'responsibilities_idn' => $experience->responsibilities_idn ?? [],
+                'gambar_url' => $experience->gambar ? img_url($experience->gambar) : null,
+                'blocks_en' => $this->prepareBlocks($experience->konten ?? []),
+                'blocks_idn' => $this->prepareBlocks($experience->konten_idn ?? []),
+            ],
             'experienceSkills' => $experienceSkills,
-            ...$this->navigation($experience, Experience::orderBy('sort_order')->get()),
+            'prev' => $nav['prev'] ? ['url' => route('experience.show', $nav['prev']), 'role' => $nav['prev']->role] : null,
+            'next' => $nav['next'] ? ['url' => route('experience.show', $nav['next']), 'role' => $nav['next']->role] : null,
             'activeNav' => 'experiences',
             'seo' => [
                 'title' => $experience->role.' at '.$experience->company.' | Experience',
@@ -442,13 +559,25 @@ class LandingController extends Controller
         ]);
     }
 
-    public function showCertificate(Certificate $certificate): View
+    public function showCertificate(Certificate $certificate): InertiaResponse
     {
         $certImage = $this->resolveImageUrl($certificate->gambar);
+        $nav = $this->navigation($certificate, Certificate::orderBy('sort_order')->get());
 
-        return view('landing.certificate', [
-            'certificate' => $certificate,
-            ...$this->navigation($certificate, Certificate::orderBy('sort_order')->get()),
+        return Inertia::render('Landing/CertificateShow', [
+            'certificate' => [
+                'id' => $certificate->id,
+                'nama' => $certificate->nama,
+                'nama_idn' => $certificate->nama_idn,
+                'penerbit' => $certificate->penerbit,
+                'tanggal' => $certificate->tanggal,
+                'desk' => $certificate->desk,
+                'desk_idn' => $certificate->desk_idn,
+                'link' => $certificate->link,
+                'gambar_url' => $certificate->gambar ? img_url($certificate->gambar) : null,
+            ],
+            'prev' => $nav['prev'] ? ['url' => route('certificate.show', $nav['prev']), 'nama' => $nav['prev']->nama] : null,
+            'next' => $nav['next'] ? ['url' => route('certificate.show', $nav['next']), 'nama' => $nav['next']->nama] : null,
             'activeNav' => 'certificates',
             'seo' => [
                 'title' => $certificate->nama.' | Certificate',
@@ -634,6 +763,131 @@ class LandingController extends Controller
             'Content-Type' => 'application/xml',
             'Cache-Control' => 'public, max-age=3600',
         ]);
+    }
+
+    /**
+     * Prepare project/experience blocks for React rendering (with sanitized HTML & resolved image URLs).
+     */
+    private function prepareBlocks(?array $blocks): array
+    {
+        if (! is_array($blocks)) {
+            return [];
+        }
+
+        return collect($blocks)->map(function ($block) {
+            $type = $block['type'] ?? '';
+            if ($type === 'paragraf' && ! empty($block['teks'])) {
+                $block['rendered_html'] = render_markdown($block['teks']);
+            }
+            if ($type === 'gambar' && ! empty($block['url'])) {
+                $block['resolved_url'] = img_url($block['url']);
+            }
+
+            return $block;
+        })->values()->all();
+    }
+
+    /**
+     * Prepare course subbab blocks and hierarchical TOC items for React rendering.
+     *
+     * @return array{0: array<int, array<string, mixed>>, 1: array<int, array<string, mixed>>}
+     */
+    private function prepareSubbabBlocks(array $subbabBlocks): array
+    {
+        $tocItems = [];
+        $usedHeadingSlugs = [];
+        $currentParentHeadingSlug = '';
+        $headingSlugCounts = [];
+
+        foreach ($subbabBlocks as $b) {
+            $type = $b['type'] ?? '';
+            if (in_array($type, ['subheading', 'subheading3'], true) && ! empty($b['teks'])) {
+                $base = Str::slug(strip_tags($b['teks']));
+                if ($base !== '') {
+                    $headingSlugCounts[$base] = ($headingSlugCounts[$base] ?? 0) + 1;
+                }
+            } elseif ($type === 'paragraf' && ! empty($b['teks'])) {
+                $rendered = render_markdown($b['teks']);
+                if (preg_match_all('/<h([1-6])(?:\s+[^>]*)?>(.*?)<\/h\1>/i', $rendered, $m)) {
+                    foreach ($m[2] as $inner) {
+                        $base = Str::slug(strip_tags($inner));
+                        if ($base !== '') {
+                            $headingSlugCounts[$base] = ($headingSlugCounts[$base] ?? 0) + 1;
+                        }
+                    }
+                }
+            }
+        }
+
+        $getSlug = function (string $title, int $level) use (&$usedHeadingSlugs, &$currentParentHeadingSlug, $headingSlugCounts): string {
+            $base = Str::slug($title) ?: 'section';
+
+            if ($level <= 2) {
+                $currentParentHeadingSlug = $base;
+                $slug = $base;
+            } else {
+                $slug = (($headingSlugCounts[$base] ?? 0) > 1 && $currentParentHeadingSlug)
+                    ? $currentParentHeadingSlug.'-'.$base
+                    : $base;
+            }
+
+            $finalSlug = $slug;
+            $count = 1;
+            while (isset($usedHeadingSlugs[$finalSlug])) {
+                $finalSlug = $slug.'-'.$count;
+                $count++;
+            }
+            $usedHeadingSlugs[$finalSlug] = true;
+
+            return $finalSlug;
+        };
+
+        foreach ($subbabBlocks as $bIdx => $block) {
+            $type = $block['type'] ?? '';
+            if (in_array($type, ['subheading', 'subheading3'], true) && ! empty($block['teks'])) {
+                $lvl = ($type === 'subheading3') ? 3 : 2;
+                $title = strip_tags($block['teks']);
+                $headingId = $getSlug($title, $lvl);
+                $subbabBlocks[$bIdx]['heading_id'] = $headingId;
+                $tocItems[] = [
+                    'id' => $headingId,
+                    'judul' => $block['teks'],
+                    'level' => $lvl,
+                ];
+            } elseif ($type === 'paragraf' && ! empty($block['teks'])) {
+                $rendered = render_markdown($block['teks']);
+                $rendered = preg_replace_callback('/<h([1-6])(?:\s+[^>]*)?>(.*?)<\/h\1>/i', function ($m) use (&$tocItems, $getSlug) {
+                    $lvl = (int) $m[1];
+                    $inner = $m[2];
+                    $title = trim(strip_tags($inner));
+                    if ($title === '') {
+                        return $m[0];
+                    }
+                    $headingId = $getSlug($title, $lvl);
+                    $tocItems[] = [
+                        'id' => $headingId,
+                        'judul' => $title,
+                        'level' => $lvl,
+                    ];
+
+                    return '<h'.$lvl.' id="'.$headingId.'" class="scroll-mt-24">'.$inner.'</h'.$lvl.'>';
+                }, $rendered);
+                $subbabBlocks[$bIdx]['rendered_html'] = $rendered;
+            } elseif ($type === 'gambar' && ! empty($block['url'])) {
+                $subbabBlocks[$bIdx]['resolved_url'] = img_url($block['url']);
+            } elseif ($type === 'tabel') {
+                $subbabBlocks[$bIdx]['rendered_headers'] = array_map(
+                    fn ($h) => render_markdown((string) $h),
+                    $block['headers'] ?? []
+                );
+                $subbabBlocks[$bIdx]['rendered_rows'] = array_map(
+                    fn ($row) => array_map(fn ($cell) => render_markdown((string) $cell), is_array($row) ? $row : []),
+                    $block['rows'] ?? []
+                );
+            }
+        }
+
+        return [array_values($subbabBlocks), $tocItems];
     }
 
     private function resolveImageUrl(?string $path): ?string

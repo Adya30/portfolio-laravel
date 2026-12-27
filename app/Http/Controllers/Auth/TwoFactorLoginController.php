@@ -10,7 +10,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class TwoFactorLoginController extends Controller
 {
@@ -24,7 +25,7 @@ class TwoFactorLoginController extends Controller
     /**
      * Show the 2FA verification form.
      */
-    public function showForm(Request $request): View|RedirectResponse
+    public function showForm(Request $request): InertiaResponse|RedirectResponse
     {
         $userId = $request->query('u');
         $signature = $request->query('s');
@@ -33,9 +34,10 @@ class TwoFactorLoginController extends Controller
             return redirect()->route('login');
         }
 
-        return view('auth.two-factor', [
+        return Inertia::render('Auth/TwoFactor', [
             'userId' => $userId,
             'signature' => $signature,
+            'seo' => ['title' => 'Verifikasi 2FA - Adya Portfolio'],
         ]);
     }
 

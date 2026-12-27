@@ -3,6 +3,7 @@
 use App\Models\Course;
 use App\Models\Tool;
 use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
 
 test('reorder endpoint updates sort_order', function () {
     $user = User::factory()->create();
@@ -29,9 +30,11 @@ test('tools index renders the drag handle', function () {
     $this->actingAs($user)
         ->get(route('admin.tools.index'))
         ->assertOk()
-        ->assertSee('ri-drag-move-2-line', false)
-        ->assertSee('reorderTable', false)
-        ->assertDontSee('name="sort_order"', false);
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Admin/Tools/Index')
+            ->has('tools', 1)
+            ->where('tools.0.nama', 'Laravel')
+        );
 });
 
 test('subbab reorder endpoint updates course content order', function () {
@@ -74,6 +77,10 @@ test('admin course subbab page renders reorder table and drag handle', function 
     $this->actingAs($user)
         ->get(route('admin.courses.show', $course))
         ->assertOk()
-        ->assertSee('ri-drag-move-2-line', false)
-        ->assertSee(route('admin.courses.subbab.reorder', $course), false);
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Admin/Courses/Show')
+            ->has('subbabs', 2)
+            ->where('subbabs.0.judul', 'Subbab 1')
+            ->where('subbabs.1.judul', 'Subbab 2')
+        );
 });

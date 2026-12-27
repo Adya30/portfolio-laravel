@@ -7,20 +7,34 @@ use App\Models\Certificate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class CertificateController extends Controller
 {
-    public function index(): View
+    public function index(): InertiaResponse
     {
-        return view('admin.certificates.index', [
-            'certificates' => Certificate::orderBy('sort_order')->get(),
+        return Inertia::render('Admin/Certificates/Index', [
+            'certificates' => Certificate::orderBy('sort_order')->get()->map(fn ($c) => [
+                'id' => $c->id,
+                'nama' => $c->nama,
+                'nama_idn' => $c->nama_idn,
+                'penerbit' => $c->penerbit,
+                'tanggal' => $c->tanggal,
+                'desk' => $c->desk,
+                'link' => $c->link,
+                'gambar' => $c->gambar,
+                'gambar_url' => $c->gambar ? img_url($c->gambar) : null,
+                'sort_order' => $c->sort_order,
+            ]),
         ]);
     }
 
-    public function create(): View
+    public function create(): InertiaResponse
     {
-        return view('admin.certificates.create');
+        return Inertia::render('Admin/Certificates/Form', [
+            'certificate' => null,
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -42,9 +56,14 @@ class CertificateController extends Controller
         return redirect()->route('admin.certificates.index')->with('success', 'Sertifikat berhasil ditambahkan.');
     }
 
-    public function edit(Certificate $certificate): View
+    public function edit(Certificate $certificate): InertiaResponse
     {
-        return view('admin.certificates.edit', compact('certificate'));
+        return Inertia::render('Admin/Certificates/Form', [
+            'certificate' => [
+                ...$certificate->toArray(),
+                'gambar_url' => $certificate->gambar ? img_url($certificate->gambar) : null,
+            ],
+        ]);
     }
 
     public function update(Request $request, Certificate $certificate): RedirectResponse

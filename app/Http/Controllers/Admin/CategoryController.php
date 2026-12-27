@@ -6,20 +6,23 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class CategoryController extends Controller
 {
-    public function index(): View
+    public function index(): InertiaResponse
     {
-        return view('admin.categories.index', [
+        return Inertia::render('Admin/Categories/Index', [
             'categories' => Category::withCount('projects')->orderBy('id')->get(),
         ]);
     }
 
-    public function create(): View
+    public function create(): InertiaResponse
     {
-        return view('admin.categories.create');
+        return Inertia::render('Admin/Categories/Form', [
+            'category' => null,
+        ]);
     }
 
     public function show(Category $category): RedirectResponse
@@ -36,9 +39,11 @@ class CategoryController extends Controller
         return redirect()->route('admin.categories.index')->with('success', 'Kategori berhasil ditambahkan.');
     }
 
-    public function edit(Category $category): View
+    public function edit(Category $category): InertiaResponse
     {
-        return view('admin.categories.edit', compact('category'));
+        return Inertia::render('Admin/Categories/Form', [
+            'category' => $category,
+        ]);
     }
 
     public function update(Request $request, Category $category): RedirectResponse
