@@ -32,7 +32,7 @@ class GeminiService
 
         if ($key === '') {
             throw new RuntimeException(
-                'GEMINI_API_KEY belum diisi di file .env. Buat API key gratis di Google AI Studio (https://aistudio.google.com/apikey), lalu tambahkan GEMINI_API_KEY=... di .env.'
+                'Ai tidak terhubung...'
             );
         }
 

@@ -76,12 +76,12 @@ export default function AiChat() {
         }
     };
 
-    const toggleVoice = () => {
+    const toggleVoice = async () => {
         setVoiceError('');
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
         if (!SpeechRecognition) {
-            setVoiceError('Browser Anda tidak mendukung fitur suara (Speech Recognition).');
+            setVoiceError('Browser Anda tidak mendukung fitur suara. Gunakan Chrome atau Edge.');
             return;
         }
 
@@ -91,10 +91,20 @@ export default function AiChat() {
             return;
         }
 
+        if (navigator.mediaDevices?.getUserMedia) {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                stream.getTracks().forEach((track) => track.stop());
+            } catch {
+                setVoiceError('Izin mikrofon ditolak. Aktifkan izin mikrofon pada pengaturan situs browser.');
+                return;
+            }
+        }
+
         const recognition = new SpeechRecognition();
         recognition.lang = 'id-ID';
         recognition.interimResults = true;
-        recognition.continuous = false;
+        recognition.continuous = true;
 
         const baseInput = input.trim();
 
@@ -123,7 +133,12 @@ export default function AiChat() {
         recognition.onend = () => setListening(false);
 
         recognitionRef.current = recognition;
-        recognition.start();
+        try {
+            recognition.start();
+        } catch {
+            setListening(false);
+            setVoiceError('Gagal memulai mikrofon. Coba muat ulang halaman.');
+        }
     };
 
     const sendMessage = async (e) => {
@@ -172,7 +187,7 @@ export default function AiChat() {
                 },
             ]);
 
-            if (data.reload) {
+            if (data.result?.reload || data.reload) {
                 router.reload({ preserveScroll: true });
             }
         } catch {

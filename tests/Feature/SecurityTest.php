@@ -31,12 +31,18 @@ test('login is locked after too many failed attempts', function () {
 test('successful login regenerates the session and redirects to admin', function () {
     $user = User::factory()->create(['password' => 'secret-password']);
 
+    $this->get(route('login'))->assertOk();
+
     $this->post(route('login.attempt'), [
         'email' => $user->email,
         'password' => 'secret-password',
     ])->assertRedirect(route('admin.dashboard'));
 
     expect(auth()->check())->toBeTrue();
+
+    $this->actingAs($user)
+        ->get(route('admin.dashboard'))
+        ->assertOk();
 });
 
 test('login endpoint is throttled per IP against DDoS', function () {

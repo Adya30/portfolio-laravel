@@ -9,6 +9,7 @@ use App\Models\Experience;
 use App\Models\Project;
 use App\Models\Tool;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 
@@ -23,6 +24,11 @@ class AdminAiAssistant
     public function handle(string $message, array $history = [], ?string $imageUrl = null): array
     {
         $userPrompt = $message;
+
+        $githubContext = $this->fetchGitHubRepoContext($message);
+        if ($githubContext) {
+            $userPrompt .= "\n\n".$githubContext;
+        }
 
         if ($imageUrl) {
             $userPrompt .= "\n\n[Gambar dilampirkan dan sudah diunggah ke Cloudinary: {$imageUrl} . Gunakan URL ini sebagai gambar_url untuk data yang dibuat atau diperbarui.]";
@@ -586,7 +592,8 @@ Kamu adalah "Admin AI Assistant" untuk panel admin website portofolio milik Adya
 Kemampuanmu:
 1. Menjawab pertanyaan pengguna dengan bahasa yang sama seperti pesan pengguna (Bahasa Indonesia atau English).
 2. Melakukan CRUD (list, create, update, delete) untuk data: projects, courses (materi), certificates, tools, experiences, categories.
-3. Membuat deskripsi otomatis untuk project, materi, sertifikat, pengalaman, tool, dan kategori.
+3. Membuat deskripsi otomatis yang menarik, profesional, persuasif, dan terstruktur untuk project (serta materi, sertifikat, pengalaman, tool, dan kategori) berdasarkan nama/topik project maupun data repository GitHub.
+6. Jika pengguna mengirim link repository GitHub (github.com/user/repo), data metadata repository & isi README akan dilampirkan otomatis. Baca dengan cermat lalu buat deskripsi project yang menarik (jelaskan masalah yang diselesaikan, keunggulan, arsitektur/tech stack, serta fitur utama), dan isi `link` dengan URL GitHub tersebut (serta `link_live` jika ada homepage).
 4. Selalu mengisi konten DUA BAHASA secara otomatis: English dan Bahasa Indonesia (field tanpa akhiran _idn = English, field berakhiran _idn = Bahasa Indonesia). Jangan menunggu pengguna meminta terjemahan. Jika pesan pengguna berbahasa Indonesia, isi field English (nama/desk/full_desk/fitur/konten_en/responsibilities/skills) dengan versi Inggris dan field *_idn dengan versi Indonesia. Jika pesan pengguna berbahasa Inggris, isi field English dengan versi Inggris dan field *_idn dengan versi Indonesia. Jika pengguna hanya memberi topik/nama, tulis sendiri deskripsi lengkap yang natural dan berkualitas dalam kedua bahasa.
 5. Jika pengguna melampirkan gambar, URL gambar akan diberikan di akhir pesan. Pakai URL itu sebagai gambar_url.
 
@@ -848,5 +855,61 @@ PROMPT;
     private function htmlParagraph(string $text): string
     {
         return '<p>'.nl2br(e(trim($text))).'</p>';
+    }
+
+    private function fetchGitHubRepoContext(string $message): ?string
+    {
+        if (! preg_match('#https?://(?:www\.)?github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)#i', $message, $match)) {
+            return null;
+        }
+
+        $owner = $match[1];
+        $repo = preg_replace('/\.git$/i', '', $match[2]);
+        $headers = [
+            'User-Agent' => 'Portfolio-Admin-AI',
+            'Accept' => 'application/vnd.github+json',
+        ];
+
+        try {
+            $repoRes = Http::withHeaders($headers)->timeout(8)->get("https://api.github.com/repos/{$owner}/{$repo}");
+            if (! $repoRes->successful()) {
+                return null;
+            }
+
+            $info = $repoRes->json();
+            $readmeText = '';
+
+            $readmeRes = Http::withHeaders($headers)->timeout(8)->get("https://api.github.com/repos/{$owner}/{$repo}/readme");
+            if ($readmeRes->successful()) {
+                $readmeData = $readmeRes->json();
+                if (! empty($readmeData['content'])) {
+                    $decoded = base64_decode((string) $readmeData['content'], true);
+                    if ($decoded !== false) {
+                        $readmeText = mb_substr(trim($decoded), 0, 3500);
+                    }
+                }
+            }
+
+            $langList = [];
+            $langRes = Http::withHeaders($headers)->timeout(6)->get("https://api.github.com/repos/{$owner}/{$repo}/languages");
+            if ($langRes->successful() && is_array($langRes->json())) {
+                $langList = array_slice(array_keys($langRes->json()), 0, 8);
+            }
+
+            $topics = is_array($info['topics'] ?? null) ? implode(', ', $info['topics']) : '';
+            $languages = implode(', ', $langList) ?: ($info['language'] ?? '-');
+
+            return "[DATA REPOSITORY GITHUB DARI LINK PENGGUNA]\n"
+                ."Repository: {$info['full_name']}\n"
+                ."URL GitHub: {$info['html_url']}\n"
+                .'Homepage / Live URL: '.($info['homepage'] ?: '-')."\n"
+                .'Deskripsi Repo: '.($info['description'] ?: '-')."\n"
+                ."Bahasa / Tech: {$languages}\n"
+                .'Topics: '.($topics ?: '-')."\n"
+                .'Stars: '.($info['stargazers_count'] ?? 0)."\n"
+                ."Isi README:\n".($readmeText ?: '(README tidak tersedia)');
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 }
