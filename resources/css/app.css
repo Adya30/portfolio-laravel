@@ -68,6 +68,21 @@
             transform: scale(1);
         }
     }
+
+    @keyframes audio-wave {
+        0%,
+        100% {
+            transform: scaleY(0.35);
+        }
+        50% {
+            transform: scaleY(1);
+        }
+    }
+}
+
+.animate-audio-wave {
+    animation: audio-wave 0.9s ease-in-out infinite;
+    transform-origin: center;
 }
 
 [x-cloak] {

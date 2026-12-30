@@ -199,7 +199,7 @@ export default function AiChat() {
     };
 
     return (
-        <div className="fixed bottom-5 right-5 z-60">
+        <div className="fixed bottom-5 right-5 z-60 flex flex-col items-end">
             {open && (
                 <div className="mb-3 w-80 sm:w-96 rounded-2xl bg-white dark:bg-[#162032] border border-slate-200 dark:border-white/10 shadow-2xl overflow-hidden flex flex-col max-h-[72vh]">
                     <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between">
@@ -244,16 +244,10 @@ export default function AiChat() {
                         <div ref={endRef} />
                     </div>
 
-                    {(imageUrl || uploading || listening || voiceError) && (
+                    {(imageUrl || uploading || voiceError) && (
                         <div className="px-3 pt-2 border-t border-slate-200/70 dark:border-white/10 space-y-1.5">
                             {uploading && (
                                 <p className="text-[11px] text-orange-500 font-medium">Mengunggah foto...</p>
-                            )}
-                            {listening && (
-                                <p className="text-[11px] text-red-500 font-medium flex items-center gap-1.5">
-                                    <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
-                                    Mendengarkan suara (Indonesia)...
-                                </p>
                             )}
                             {voiceError && <p className="text-[11px] text-red-500">{voiceError}</p>}
                             {imageUrl && (
@@ -302,11 +296,20 @@ export default function AiChat() {
                             title={listening ? 'Hentikan Voice' : 'Input Suara (Voice)'}
                             className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50 transition-colors ${
                                 listening
-                                    ? 'bg-red-500 text-white animate-pulse'
+                                    ? 'bg-red-500 text-white'
                                     : 'bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300'
                             }`}
                         >
-                            <i className={`${listening ? 'ri-mic-fill' : 'ri-mic-line'} text-sm`} />
+                            {listening ? (
+                                <span className="flex items-center justify-center gap-0.5 h-4" aria-hidden="true">
+                                    <span className="w-0.5 h-3 bg-white rounded-full animate-audio-wave" style={{ animationDelay: '0ms' }} />
+                                    <span className="w-0.5 h-4 bg-white rounded-full animate-audio-wave" style={{ animationDelay: '150ms' }} />
+                                    <span className="w-0.5 h-2.5 bg-white rounded-full animate-audio-wave" style={{ animationDelay: '300ms' }} />
+                                    <span className="w-0.5 h-3.5 bg-white rounded-full animate-audio-wave" style={{ animationDelay: '450ms' }} />
+                                </span>
+                            ) : (
+                                <i className="ri-mic-line text-sm" />
+                            )}
                         </button>
 
                         <input
