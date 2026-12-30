@@ -3,6 +3,8 @@ import { router, usePage } from '@inertiajs/react';
 
 const STORAGE_MESSAGES_KEY = 'admin_ai_chat_messages';
 const STORAGE_OPEN_KEY = 'admin_ai_chat_open';
+const STORAGE_LOADING_KEY = 'admin_ai_chat_loading';
+const SYNC_EVENT = 'admin-ai-chat-sync';
 const INITIAL_MESSAGE = {
     role: 'assistant',
     text: 'Halo! Ada yang bisa saya bantu untuk konten portfolio atau materi?',
@@ -19,6 +21,21 @@ const loadStoredMessages = () => {
     }
 };
 
+const saveStoredMessages = (msgs) => {
+    try {
+        localStorage.setItem(STORAGE_MESSAGES_KEY, JSON.stringify(msgs.slice(-40)));
+        window.dispatchEvent(new Event(SYNC_EVENT));
+    } catch {
+        // ignore storage quota errors
+    }
+};
+
+const appendMessageToStorage = (msg) => {
+    const next = [...loadStoredMessages(), msg];
+    saveStoredMessages(next);
+    return next;
+};
+
 const loadStoredOpen = () => {
     try {
         return localStorage.getItem(STORAGE_OPEN_KEY) === 'true';
@@ -27,11 +44,35 @@ const loadStoredOpen = () => {
     }
 };
 
+const loadStoredLoading = () => {
+    try {
+        const raw = localStorage.getItem(STORAGE_LOADING_KEY);
+        if (!raw) return false;
+        const ts = Number(raw);
+        return Number.isFinite(ts) && Date.now() - ts < 95000;
+    } catch {
+        return false;
+    }
+};
+
+const setStoredLoading = (isLoading) => {
+    try {
+        if (isLoading) {
+            localStorage.setItem(STORAGE_LOADING_KEY, String(Date.now()));
+        } else {
+            localStorage.removeItem(STORAGE_LOADING_KEY);
+        }
+        window.dispatchEvent(new Event(SYNC_EVENT));
+    } catch {
+        // ignore storage errors
+    }
+};
+
 export default function AiChat() {
     const [open, setOpen] = useState(loadStoredOpen);
     const [messages, setMessages] = useState(loadStoredMessages);
     const [input, setInput] = useState('');
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(loadStoredLoading);
     const [imageUrl, setImageUrl] = useState('');
     const [uploading, setUploading] = useState(false);
     const [listening, setListening] = useState(false);
@@ -55,14 +96,6 @@ export default function AiChat() {
 
     useEffect(() => {
         try {
-            localStorage.setItem(STORAGE_MESSAGES_KEY, JSON.stringify(messages.slice(-40)));
-        } catch {
-            // ignore storage quota errors
-        }
-    }, [messages]);
-
-    useEffect(() => {
-        try {
             localStorage.setItem(STORAGE_OPEN_KEY, open ? 'true' : 'false');
         } catch {
             // ignore storage errors
@@ -70,16 +103,14 @@ export default function AiChat() {
     }, [open]);
 
     useEffect(() => {
+        const syncFromStorage = () => {
+            setMessages(loadStoredMessages());
+            setLoading(loadStoredLoading());
+        };
+
         const onStorage = (e) => {
-            if (e.key === STORAGE_MESSAGES_KEY && e.newValue) {
-                try {
-                    const parsed = JSON.parse(e.newValue);
-                    if (Array.isArray(parsed) && parsed.length > 0) {
-                        setMessages(parsed);
-                    }
-                } catch {
-                    // ignore invalid json
-                }
+            if (e.key === STORAGE_MESSAGES_KEY || e.key === STORAGE_LOADING_KEY) {
+                syncFromStorage();
             }
             if (e.key === STORAGE_OPEN_KEY && e.newValue !== null) {
                 setOpen(e.newValue === 'true');
@@ -87,8 +118,10 @@ export default function AiChat() {
         };
 
         window.addEventListener('storage', onStorage);
+        window.addEventListener(SYNC_EVENT, syncFromStorage);
         return () => {
             window.removeEventListener('storage', onStorage);
+            window.removeEventListener(SYNC_EVENT, syncFromStorage);
             recognitionRef.current?.stop();
         };
     }, []);
@@ -98,15 +131,13 @@ export default function AiChat() {
             recognitionRef.current?.stop();
             setListening(false);
         }
-        setMessages([INITIAL_MESSAGE]);
         setInput('');
         setImageUrl('');
         setVoiceError('');
-        try {
-            localStorage.setItem(STORAGE_MESSAGES_KEY, JSON.stringify([INITIAL_MESSAGE]));
-        } catch {
-            // ignore storage errors
-        }
+        setStoredLoading(false);
+        setLoading(false);
+        setMessages([INITIAL_MESSAGE]);
+        saveStoredMessages([INITIAL_MESSAGE]);
     };
 
     const handleImageUpload = async (file) => {
@@ -234,19 +265,20 @@ export default function AiChat() {
         }
 
         const attachedImage = imageUrl;
-        const historyPayload = messages.slice(-10).map((m) => ({
+        const currentMessages = loadStoredMessages();
+        const historyPayload = currentMessages.slice(-10).map((m) => ({
             role: m.role,
-            text: m.text,
+            text: String(m.text || '').slice(0, 5000),
         }));
-        const nextMessages = [...messages, { role: 'user', text, imageUrl: attachedImage }];
+        const nextMessages = appendMessageToStorage({ role: 'user', text, imageUrl: attachedImage });
         setMessages(nextMessages);
         setInput('');
         setImageUrl('');
         setVoiceError('');
+        setStoredLoading(true);
         setLoading(true);
 
         try {
-
             const res = await fetch('/admin/ai/chat', {
                 method: 'POST',
                 headers: {
@@ -260,22 +292,25 @@ export default function AiChat() {
                     history: historyPayload,
                 }),
             });
-            const data = await res.json();
-            setMessages((prev) => [
-                ...prev,
-                {
-                    role: 'assistant',
-                    text: data.reply || data.message || data.error || 'Maaf, tidak ada respons.',
-                },
-            ]);
+            const data = await res.json().catch(() => null);
+            const replyText =
+                data?.reply ||
+                data?.error ||
+                data?.message ||
+                (!res.ok ? `Permintaan gagal (HTTP ${res.status}).` : 'Maaf, tidak ada respons.');
 
-            if (data.result?.reload || data.reload) {
+            appendMessageToStorage({
+                role: 'assistant',
+                text: replyText,
+            });
+
+            if (data?.result?.reload || data?.reload) {
                 router.reload({ preserveScroll: true });
             }
         } catch {
-            setMessages((prev) => [...prev, { role: 'assistant', text: 'Gagal terhubung ke server AI.' }]);
+            appendMessageToStorage({ role: 'assistant', text: 'Gagal terhubung ke server AI.' });
         } finally {
-            setLoading(false);
+            setStoredLoading(false);
             setTimeout(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
         }
     };
