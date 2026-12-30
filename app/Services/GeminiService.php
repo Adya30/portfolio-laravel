@@ -41,8 +41,17 @@ class GeminiService
         $schema = $this->responseSchema();
 
         $lastError = null;
+        $deadline = microtime(true) + 75.0;
 
         foreach ($this->candidateModels() as $model) {
+            $remaining = (int) floor($deadline - microtime(true));
+            if ($remaining < 8) {
+                $lastError = $lastError ?: 'Waktu permintaan ke Gemini habis sebelum model selesai merespons. Silakan coba lagi.';
+
+                break;
+            }
+
+            $requestTimeout = min(40, $remaining);
             $url = $baseUrl.'/models/'.$model.':generateContent';
 
             $payload = [
@@ -62,7 +71,7 @@ class GeminiService
                 $response = Http::withHeaders([
                     'x-goog-api-key' => $key,
                     'Content-Type' => 'application/json',
-                ])->connectTimeout(15)->timeout(90)->post($url, $payload);
+                ])->connectTimeout(8)->timeout($requestTimeout)->post($url, $payload);
             } catch (\Throwable $e) {
                 $lastError = 'Tidak dapat terhubung ke layanan Gemini. Periksa koneksi internet Anda. ('.$e->getMessage().')';
 
@@ -98,12 +107,13 @@ class GeminiService
             // Schema tidak didukung model -> coba ulang tanpa responseSchema.
             if ($status === 400 && (str_contains($lowerMessage, 'response_schema') || str_contains($lowerMessage, 'responseschema') || str_contains($lowerMessage, 'response_mime_type') || str_contains($lowerMessage, 'responsemimetype'))) {
                 unset($payload['generationConfig']['responseMimeType'], $payload['generationConfig']['responseSchema']);
+                $retryTimeout = max(8, min(35, (int) floor($deadline - microtime(true))));
 
                 try {
                     $retry = Http::withHeaders([
                         'x-goog-api-key' => $key,
                         'Content-Type' => 'application/json',
-                    ])->connectTimeout(15)->timeout(90)->post($url, $payload);
+                    ])->connectTimeout(8)->timeout($retryTimeout)->post($url, $payload);
 
                     if ($retry->successful()) {
                         $text = (string) data_get($retry->json(), 'candidates.0.content.parts.0.text', '');
@@ -154,7 +164,7 @@ class GeminiService
         $configured = config('services.gemini.model');
         $models = array_filter(array_merge(
             [$configured],
-            ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-2.5-flash', 'gemini-2.0-flash']
+            ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite']
         ));
 
         return array_values(array_unique($models));

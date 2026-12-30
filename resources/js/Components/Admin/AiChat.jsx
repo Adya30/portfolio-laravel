@@ -297,7 +297,11 @@ export default function AiChat() {
                 data?.reply ||
                 data?.error ||
                 data?.message ||
-                (!res.ok ? `Permintaan gagal (HTTP ${res.status}).` : 'Maaf, tidak ada respons.');
+                (res.status === 524
+                    ? 'Server AI terlalu lama merespons (Timeout 524). Coba kirim ulang atau persingkat permintaan.'
+                    : !res.ok
+                        ? `Permintaan gagal (HTTP ${res.status}).`
+                        : 'Maaf, tidak ada respons.');
 
             appendMessageToStorage({
                 role: 'assistant',
