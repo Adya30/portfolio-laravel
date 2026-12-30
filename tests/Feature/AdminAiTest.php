@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminAiController;
+use App\Models\Project;
 use App\Models\User;
 use App\Services\AdminAiAssistant;
 use App\Services\GeminiService;
@@ -96,4 +97,42 @@ test('admin AI assistant reads GitHub repository link and README to generate pro
     $result = $assistant->handle('Buatkan deskripsi menarik dari https://github.com/Adya30/demo-app');
 
     expect($result['reply'])->toBe('Deskripsi menarik berhasil dibuat dari repo GitHub!');
+});
+
+it('formats bullet dots, numbered lists, bold text, and symbols into rich HTML blocks for projects, courses, and experiences', function () {
+    $project = Project::create([
+        'nama' => 'Agris',
+        'slug' => 'agris',
+        'desk' => 'Smart agriculture',
+        'desk_idn' => 'Pertanian pintar',
+    ]);
+
+    $gemini = Mockery::mock(GeminiService::class);
+    $gemini->shouldReceive('generateJson')
+        ->once()
+        ->andReturn([
+            'reply' => 'Deskripsi Agris diperbarui dengan poin-poin.',
+            'action' => 'update',
+            'resource' => 'projects',
+            'id' => $project->id,
+            'data' => [
+                'konten_en' => [
+                    "🚀 **Key Highlights**\n- Real-time crop monitoring\n• Automated irrigation alerts",
+                ],
+                'konten_id' => [
+                    "🚀 **Fitur Unggulan**\n1. Pemantauan tanaman real-time\n2. Peringatan irigasi otomatis",
+                ],
+            ],
+        ]);
+    $gemini->shouldReceive('lastModel')->andReturn('gemini-2.5-flash');
+
+    $assistant = new AdminAiAssistant($gemini);
+    $result = $assistant->handle('Buat poin fitur unggulan untuk agris');
+
+    $project->refresh();
+
+    expect($result['result']['performed'])->toBeTrue()
+        ->and($project->konten[0]['teks'])->toContain('<p>🚀 <strong>Key Highlights</strong></p>')
+        ->and($project->konten[0]['teks'])->toContain('<ul><li>Real-time crop monitoring</li><li>Automated irrigation alerts</li></ul>')
+        ->and($project->konten_idn[0]['teks'])->toContain('<ol><li>Pemantauan tanaman real-time</li><li>Peringatan irigasi otomatis</li></ol>');
 });

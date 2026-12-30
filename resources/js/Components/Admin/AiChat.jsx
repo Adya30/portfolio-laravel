@@ -1,11 +1,35 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
 
+const STORAGE_MESSAGES_KEY = 'admin_ai_chat_messages';
+const STORAGE_OPEN_KEY = 'admin_ai_chat_open';
+const INITIAL_MESSAGE = {
+    role: 'assistant',
+    text: 'Halo! Ada yang bisa saya bantu untuk konten portfolio atau materi?',
+};
+
+const loadStoredMessages = () => {
+    try {
+        const raw = localStorage.getItem(STORAGE_MESSAGES_KEY);
+        if (!raw) return [INITIAL_MESSAGE];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) && parsed.length > 0 ? parsed : [INITIAL_MESSAGE];
+    } catch {
+        return [INITIAL_MESSAGE];
+    }
+};
+
+const loadStoredOpen = () => {
+    try {
+        return localStorage.getItem(STORAGE_OPEN_KEY) === 'true';
+    } catch {
+        return false;
+    }
+};
+
 export default function AiChat() {
-    const [open, setOpen] = useState(false);
-    const [messages, setMessages] = useState([
-        { role: 'assistant', text: 'Halo! Ada yang bisa saya bantu untuk konten portfolio atau materi?' },
-    ]);
+    const [open, setOpen] = useState(loadStoredOpen);
+    const [messages, setMessages] = useState(loadStoredMessages);
     const [input, setInput] = useState('');
     const [loading, setLoading] = useState(false);
     const [imageUrl, setImageUrl] = useState('');
@@ -17,15 +41,73 @@ export default function AiChat() {
     const endRef = useRef(null);
     const fileInputRef = useRef(null);
     const recognitionRef = useRef(null);
+    const textareaRef = useRef(null);
+
+    useEffect(() => {
+        const el = textareaRef.current;
+        if (!el) return;
+        el.style.height = 'auto';
+        el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+    }, [input]);
 
     const getCsrf = () =>
         csrfToken || document.querySelector('meta[name="csrf-token"]')?.content || '';
 
     useEffect(() => {
+        try {
+            localStorage.setItem(STORAGE_MESSAGES_KEY, JSON.stringify(messages.slice(-40)));
+        } catch {
+            // ignore storage quota errors
+        }
+    }, [messages]);
+
+    useEffect(() => {
+        try {
+            localStorage.setItem(STORAGE_OPEN_KEY, open ? 'true' : 'false');
+        } catch {
+            // ignore storage errors
+        }
+    }, [open]);
+
+    useEffect(() => {
+        const onStorage = (e) => {
+            if (e.key === STORAGE_MESSAGES_KEY && e.newValue) {
+                try {
+                    const parsed = JSON.parse(e.newValue);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        setMessages(parsed);
+                    }
+                } catch {
+                    // ignore invalid json
+                }
+            }
+            if (e.key === STORAGE_OPEN_KEY && e.newValue !== null) {
+                setOpen(e.newValue === 'true');
+            }
+        };
+
+        window.addEventListener('storage', onStorage);
         return () => {
+            window.removeEventListener('storage', onStorage);
             recognitionRef.current?.stop();
         };
     }, []);
+
+    const resetSession = () => {
+        if (listening) {
+            recognitionRef.current?.stop();
+            setListening(false);
+        }
+        setMessages([INITIAL_MESSAGE]);
+        setInput('');
+        setImageUrl('');
+        setVoiceError('');
+        try {
+            localStorage.setItem(STORAGE_MESSAGES_KEY, JSON.stringify([INITIAL_MESSAGE]));
+        } catch {
+            // ignore storage errors
+        }
+    };
 
     const handleImageUpload = async (file) => {
         if (!file || uploading) return;
@@ -152,6 +234,10 @@ export default function AiChat() {
         }
 
         const attachedImage = imageUrl;
+        const historyPayload = messages.slice(-10).map((m) => ({
+            role: m.role,
+            text: m.text,
+        }));
         const nextMessages = [...messages, { role: 'user', text, imageUrl: attachedImage }];
         setMessages(nextMessages);
         setInput('');
@@ -160,10 +246,6 @@ export default function AiChat() {
         setLoading(true);
 
         try {
-            const historyPayload = nextMessages.slice(-8).map((m) => ({
-                role: m.role,
-                text: m.text,
-            }));
 
             const res = await fetch('/admin/ai/chat', {
                 method: 'POST',
@@ -207,13 +289,24 @@ export default function AiChat() {
                             <i className="ri-sparkling-2-line text-orange-400" />
                             <span className="font-poppins font-bold text-xs">Admin AI Assistant</span>
                         </div>
-                        <button
-                            type="button"
-                            onClick={() => setOpen(false)}
-                            className="w-7 h-7 rounded-lg hover:bg-white/10 flex items-center justify-center cursor-pointer"
-                        >
-                            <i className="ri-close-line" />
-                        </button>
+                        <div className="flex items-center gap-1">
+                            <button
+                                type="button"
+                                onClick={resetSession}
+                                title="Hapus & Reset Sesi Chat"
+                                className="w-7 h-7 rounded-lg hover:bg-white/10 text-slate-300 hover:text-red-400 flex items-center justify-center cursor-pointer transition-colors"
+                            >
+                                <i className="ri-delete-bin-line text-sm" />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setOpen(false)}
+                                title="Tutup"
+                                className="w-7 h-7 rounded-lg hover:bg-white/10 flex items-center justify-center cursor-pointer transition-colors"
+                            >
+                                <i className="ri-close-line" />
+                            </button>
+                        </div>
                     </div>
 
                     <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5 text-xs custom-scrollbar">
@@ -270,7 +363,7 @@ export default function AiChat() {
                         </div>
                     )}
 
-                    <form onSubmit={sendMessage} className="p-2.5 border-t border-slate-200 dark:border-white/10 flex items-center gap-1.5">
+                    <form onSubmit={sendMessage} className="p-2.5 border-t border-slate-200 dark:border-white/10 flex items-end gap-1.5">
                         <input
                             ref={fileInputRef}
                             type="file"
@@ -312,13 +405,20 @@ export default function AiChat() {
                             )}
                         </button>
 
-                        <input
-                            type="text"
+                        <textarea
+                            ref={textareaRef}
+                            rows={1}
                             value={input}
                             onChange={(e) => setInput(e.target.value)}
                             onPaste={handlePaste}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter' && !e.shiftKey) {
+                                    e.preventDefault();
+                                    sendMessage(e);
+                                }
+                            }}
                             placeholder={listening ? 'Berbicara...' : 'Tanya AI... (bisa paste gambar)'}
-                            className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white outline-none focus:border-orange-500"
+                            className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white outline-none focus:border-orange-500 resize-none overflow-y-auto max-h-[120px] leading-relaxed scrollbar-none no-scrollbar"
                         />
 
                         <button

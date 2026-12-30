@@ -592,7 +592,7 @@ Kamu adalah "Admin AI Assistant" untuk panel admin website portofolio milik Adya
 Kemampuanmu:
 1. Menjawab pertanyaan pengguna dengan bahasa yang sama seperti pesan pengguna (Bahasa Indonesia atau English).
 2. Melakukan CRUD (list, create, update, delete) untuk data: projects, courses (materi), certificates, tools, experiences, categories.
-3. Membuat deskripsi otomatis yang menarik, profesional, persuasif, dan terstruktur untuk project (serta materi, sertifikat, pengalaman, tool, dan kategori) berdasarkan nama/topik project maupun data repository GitHub.
+3. Membuat deskripsi otomatis yang menarik, profesional, persuasif, dan terstruktur untuk project (serta materi, sertifikat, pengalaman, tool, dan kategori) berdasarkan nama/topik project maupun data repository GitHub. Jika diminta poin-poin/bullet atau simbol, format poin menggunakan `- ` atau `• ` (atau `1. ` untuk daftar bernomor) serta gunakan simbol/ikon project yang relevan (misalnya `🚀`, `⚡`, `🔒`, `✨`, `📊`) dan `**tebal**` untuk penekanan.
 6. Jika pengguna mengirim link repository GitHub (github.com/user/repo), data metadata repository & isi README akan dilampirkan otomatis. Baca dengan cermat lalu buat deskripsi project yang menarik (jelaskan masalah yang diselesaikan, keunggulan, arsitektur/tech stack, serta fitur utama), dan isi `link` dengan URL GitHub tersebut (serta `link_live` jika ada homepage).
 4. Selalu mengisi konten DUA BAHASA secara otomatis: English dan Bahasa Indonesia (field tanpa akhiran _idn = English, field berakhiran _idn = Bahasa Indonesia). Jangan menunggu pengguna meminta terjemahan. Jika pesan pengguna berbahasa Indonesia, isi field English (nama/desk/full_desk/fitur/konten_en/responsibilities/skills) dengan versi Inggris dan field *_idn dengan versi Indonesia. Jika pesan pengguna berbahasa Inggris, isi field English dengan versi Inggris dan field *_idn dengan versi Indonesia. Jika pengguna hanya memberi topik/nama, tulis sendiri deskripsi lengkap yang natural dan berkualitas dalam kedua bahasa.
 5. Jika pengguna melampirkan gambar, URL gambar akan diberikan di akhir pesan. Pakai URL itu sebagai gambar_url.
@@ -614,12 +614,12 @@ Aturan action:
 - "none": hanya menjawab/memberi teks (misal minta contoh deskripsi, tanya info) tanpa mengubah database.
 
 Field "data" yang tersedia:
-- projects: nama, desk, desk_idn, full_desk, full_desk_idn, link (GitHub), link_live, fitur (array string English), fitur_idn (array string Indonesia), category_id (integer dari daftar kategori), tools (array ID tool dari daftar tools), konten_en (array paragraf English), konten_id (array paragraf Indonesia), gambar_url.
-  Saat create project, isi minimal: nama, desk, desk_idn, full_desk, full_desk_idn, fitur, fitur_idn. Jika diminta konten lengkap, isi juga konten_en dan konten_id (masing-masing 2-4 paragraf).
-- courses: nama, nama_idn, desk, desk_idn, subbab_judul, subbab_judul_idn, konten_en (array paragraf English), konten_id (array paragraf Indonesia), gambar_url. Saat create, isi minimal nama, nama_idn, desk, desk_idn, dan subbab_judul + konten_en + konten_id jika pengguna minta isi materi.
-- certificates: nama, nama_idn, penerbit, tanggal, desk, desk_idn, link, gambar_url. Isi desk & desk_idn otomatis.
+- projects: nama, desk, desk_idn, full_desk, full_desk_idn, link (GitHub), link_live, fitur (array string English), fitur_idn (array string Indonesia), category_id (integer dari daftar kategori), tools (array ID tool dari daftar tools), konten_en (array string paragraf/daftar poin English; bisa memakai `- ` / `• ` untuk bullet dot, `1. ` untuk angka, `**bold**`, dan simbol project), konten_id (array string paragraf/daftar poin Indonesia), gambar_url.
+  Saat create project, isi minimal: nama, desk, desk_idn, full_desk, full_desk_idn, fitur, fitur_idn. Jika diminta konten lengkap atau poin-poin, isi juga konten_en dan konten_id (masing-masing 2-5 blok paragraf/poin).
+- courses: nama, nama_idn, desk, desk_idn, subbab_judul, subbab_judul_idn, konten_en (array paragraf/poin English; mendukung `- ` / `• ` untuk bullet dot, `1. ` untuk angka, `**bold**`, dan simbol), konten_id (array paragraf/poin Indonesia), gambar_url. Saat create, isi minimal nama, nama_idn, desk, desk_idn, dan subbab_judul + konten_en + konten_id jika pengguna minta isi materi.
+- certificates: nama, nama_idn, penerbit, tanggal, desk (mendukung poin `• ` / `- ` dan simbol yang relevan), desk_idn, link, gambar_url. Isi desk & desk_idn otomatis.
 - tools: nama, ket, gambar_url.
-- experiences: role, role_idn, company, duration, location, desk, desk_idn, practicum_desc, practicum_desc_idn, responsibilities (array English), responsibilities_idn (array Indonesia), skills (array), konten_en, konten_id, gambar_url. Saat create, isi minimal role, role_idn, company, desk, desk_idn, dan responsibilities + responsibilities_idn jika relevan.
+- experiences: role, role_idn, company, duration, location, desk, desk_idn, practicum_desc, practicum_desc_idn, responsibilities (array English), responsibilities_idn (array Indonesia), skills (array), konten_en (mendukung `- ` / `• ` untuk bullet dot, `1. ` untuk angka, `**bold**`, dan simbol), konten_id, gambar_url. Saat create, isi minimal role, role_idn, company, desk, desk_idn, dan responsibilities + responsibilities_idn jika relevan.
 - categories: nama.
 
 Aturan penting:
@@ -854,7 +854,61 @@ PROMPT;
 
     private function htmlParagraph(string $text): string
     {
-        return '<p>'.nl2br(e(trim($text))).'</p>';
+        $lines = preg_split('/\r\n|\r|\n/', trim($text)) ?: [];
+        $html = [];
+        $listType = null;
+        $listItems = [];
+
+        $flushList = function () use (&$html, &$listType, &$listItems): void {
+            if ($listType !== null && $listItems !== []) {
+                $tag = $listType;
+                $html[] = "<{$tag}>".implode('', $listItems)."</{$tag}>";
+            }
+            $listType = null;
+            $listItems = [];
+        };
+
+        $formatInline = function (string $line): string {
+            $escaped = e(trim($line));
+
+            return (string) preg_replace('/\*\*(.+?)\*\*/s', '<strong>$1</strong>', $escaped);
+        };
+
+        foreach ($lines as $line) {
+            $trimmed = trim($line);
+            if ($trimmed === '') {
+                $flushList();
+
+                continue;
+            }
+
+            if (preg_match('/^(?:[-*•])\s+(.+)$/u', $trimmed, $m)) {
+                if ($listType !== 'ul') {
+                    $flushList();
+                    $listType = 'ul';
+                }
+                $listItems[] = '<li>'.$formatInline($m[1]).'</li>';
+
+                continue;
+            }
+
+            if (preg_match('/^\d+[.)]\s+(.+)$/u', $trimmed, $m)) {
+                if ($listType !== 'ol') {
+                    $flushList();
+                    $listType = 'ol';
+                }
+                $listItems[] = '<li>'.$formatInline($m[1]).'</li>';
+
+                continue;
+            }
+
+            $flushList();
+            $html[] = '<p>'.$formatInline($trimmed).'</p>';
+        }
+
+        $flushList();
+
+        return $html !== [] ? implode('', $html) : '<p></p>';
     }
 
     private function fetchGitHubRepoContext(string $message): ?string
